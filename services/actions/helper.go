@@ -178,6 +178,18 @@ func invalidRunsOn(job *actions_model.ActionRunJob) error {
 	return nil
 }
 
+// invalidPriority returns the error for a job's declared priority, "" if valid.
+func invalidPriority(job *actions_model.ActionRunJob) error {
+	parsed, err := job.ParseJob()
+	if err != nil {
+		return err
+	}
+	if problem := parsed.PriorityProblem(); problem != "" {
+		return errors.New(problem)
+	}
+	return nil
+}
+
 func findJobNeedsAndFillJobResults(ctx context.Context, job *actions_model.ActionRunJob) (map[string]*jobparser.JobResult, error) {
 	taskNeeds, jobsByID, err := FindTaskNeeds(ctx, job)
 	if err != nil {

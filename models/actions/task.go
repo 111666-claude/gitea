@@ -228,6 +228,38 @@ var errJobAlreadyClaimed = errors.New("job already claimed by another runner")
 // It is a var only so tests can shrink it to exercise pagination cheaply.
 var pickTaskBatchSize = 100
 
+// priorityAgingStep is the effective-priority bump a waiting job gains per
+// setting.Actions.JobPriorityMaxWait it has spent in the queue. One step spans
+// the gap between adjacent priority levels, so a low job overtakes normal jobs
+// after one max-wait interval and high jobs after two, while (updated, id) still
+// break ties within the same effective priority.
+const priorityAgingStep = 10
+
+// effectivePriorityExpr orders waiting jobs by priority with aging-based starvation
+// protection: every JobPriorityMaxWait of queue time adds one priority step to the
+// stored priority. With aging disabled (maxWait <= 0) it is just the column, keeping
+// dispatch strictly priority then oldest-first. "updated" is when the job entered
+// (or returned to) the waiting queue.
+func effectivePriorityExpr(now timeutil.TimeStamp) string {
+	maxWait := int64(setting.Actions.JobPriorityMaxWait / time.Second)
+	if maxWait <= 0 {
+		return "`action_run_job`.priority"
+	}
+	return fmt.Sprintf("`action_run_job`.priority + %d * ((%d - `action_run_job`.updated) / %d)",
+		priorityAgingStep, int64(now), maxWait)
+}
+
+// effectivePriorityOf recomputes a loaded job's effective priority for the pagination
+// cursor. The aging term only depends on the job's own updated timestamp, so it matches
+// what the ORDER BY expression evaluated to at query time.
+func effectivePriorityOf(job *ActionRunJob, now timeutil.TimeStamp) int64 {
+	maxWait := int64(setting.Actions.JobPriorityMaxWait / time.Second)
+	if maxWait <= 0 {
+		return int64(job.Priority)
+	}
+	return int64(job.Priority) + priorityAgingStep*((int64(now)-int64(job.Updated))/maxWait)
+}
+
 // CreateTaskForRunner finds a waiting job that matches the runner's labels and
 // atomically claims it. It iterates through all matching jobs so that a
 // concurrent claim by another runner (which would lose the optimistic lock on
@@ -240,28 +272,38 @@ func CreateTaskForRunner(ctx context.Context, runner *ActionRunner) (task *Actio
 	// TODO: a more efficient way to filter labels
 	log.Trace("runner labels: %v", runner.AgentLabels)
 
-	// Page through the waiting jobs oldest-first instead of loading the whole backlog into memory on every poll.
-	// Keyset pagination on (updated, id) is safe under concurrent claims:
-	// updated only moves forward, so the advancing cursor never skips a still-waiting job even as claimed jobs drop out.
+	// Page through the waiting jobs by effective priority, oldest-first within a
+	// priority, instead of loading the whole backlog into memory on every poll.
+	// Keyset pagination on (effective priority, updated, id) is safe under concurrent
+	// claims: priority and updated only move forward for still-waiting jobs, so the
+	// advancing cursor never skips one even as claimed jobs drop out.
+	now := timeutil.TimeStampNow()
+	effExpr := effectivePriorityExpr(now)
+	var cursorEff int64
 	var cursorUpdated timeutil.TimeStamp
 	var cursorID int64
 	for {
 		sess := JobQueueOptions{RepoID: runner.RepoID, OwnerID: runner.OwnerID, Status: StatusWaiting}.session(ctx)
 		if cursorID > 0 {
 			sess.And(builder.Or(
-				builder.Gt{"updated": cursorUpdated},
-				builder.And(builder.Eq{"updated": cursorUpdated}, builder.Gt{"id": cursorID}),
+				builder.Expr(effExpr+" < ?", cursorEff),
+				builder.And(builder.Expr(effExpr+" = ?", cursorEff), builder.Or(
+					builder.Gt{"updated": cursorUpdated},
+					builder.And(builder.Eq{"updated": cursorUpdated}, builder.Gt{"id": cursorID}),
+				)),
 			))
 		}
 
 		var jobs []*ActionRunJob
-		if err := sess.Asc("updated", "id").Limit(pickTaskBatchSize).Find(&jobs); err != nil {
+		if err := sess.OrderBy(effExpr + " DESC, `action_run_job`.updated ASC, `action_run_job`.id ASC").
+			Limit(pickTaskBatchSize).Find(&jobs); err != nil {
 			return nil, cancelledJobs, err
 		}
 		// A short page means no waiting jobs remain beyond it.
 		isLastPage := len(jobs) < pickTaskBatchSize
 		if !isLastPage {
 			last := jobs[len(jobs)-1] // read before a lost claim bumps Updated
+			cursorEff = effectivePriorityOf(last, now)
 			cursorUpdated, cursorID = last.Updated, last.ID
 		}
 

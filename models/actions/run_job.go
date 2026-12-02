@@ -129,6 +129,10 @@ type ActionRunJob struct {
 	// When true, a failure of this job does not fail the overall workflow run.
 	ContinueOnError bool `xorm:"NOT NULL DEFAULT FALSE"`
 
+	// Priority selects this waiting job ahead of lower-priority ones once runner labels match;
+	// jobs at the same priority keep the oldest-first order. See jobparser priority constants.
+	Priority int `xorm:"NOT NULL DEFAULT 0"`
+
 	Started timeutil.TimeStamp
 	Stopped timeutil.TimeStamp
 	Created timeutil.TimeStamp `xorm:"created"`

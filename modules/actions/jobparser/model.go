@@ -6,6 +6,7 @@ package jobparser
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"gitea.dev/actionslib/pkg/expreval"
@@ -92,6 +93,22 @@ func marshalYAML(v any) ([]byte, error) {
 	return yaml.Dump(v, yaml.WithV3Defaults(), yaml.WithIndent(2), yaml.WithLineWidth(-1))
 }
 
+// Job priorities select waiting jobs ahead of lower ones once runner labels match.
+// Higher values win; PriorityNormal keeps the historical oldest-first ordering.
+const (
+	PriorityLow    = -10
+	PriorityNormal = 0
+	PriorityHigh   = 10
+)
+
+// validJobPriorities is the closed set accepted for a job's `priority`.
+// Anything outside it is an invalid workflow, never silently clamped.
+var validJobPriorities = map[int]struct{}{
+	PriorityLow:    {},
+	PriorityNormal: {},
+	PriorityHigh:   {},
+}
+
 type Job struct {
 	Name               string                `yaml:"name,omitempty"`
 	RawNeeds           yaml.Node             `yaml:"needs,omitempty"`
@@ -112,6 +129,7 @@ type Job struct {
 	RawConcurrency     *model.RawConcurrency `yaml:"concurrency,omitempty"`
 	RawPermissions     yaml.Node             `yaml:"permissions,omitempty"`
 	CacheMode          string                `yaml:"cache-mode,omitempty"`
+	RawPriority        yaml.Node             `yaml:"priority,omitempty"`
 }
 
 // GetContinueOnError decodes the continue-on-error field to a bool.
@@ -161,6 +179,39 @@ func (j *Job) RunsOn() []string {
 		runsOn[i] = unescapeExpressions(label)
 	}
 	return runsOn
+}
+
+// PriorityProblem returns github.com's style error for the job's priority, "" if valid or unset.
+func (j *Job) PriorityProblem() string {
+	if j.RawPriority.Kind == 0 {
+		return ""
+	}
+	if j.RawPriority.Kind != yaml.ScalarNode || j.RawPriority.ShortTag() != "!!int" {
+		return "the priority must be one of -10, 0, 10"
+	}
+	priority, err := strconv.Atoi(j.RawPriority.Value)
+	if err != nil {
+		return "the priority must be one of -10, 0, 10"
+	}
+	if _, ok := validJobPriorities[priority]; !ok {
+		return fmt.Sprintf("priority %d is not supported; the priority must be one of -10, 0, 10", priority)
+	}
+	return ""
+}
+
+// Priority returns the job's declared priority, defaulting to PriorityNormal when unset or invalid.
+func (j *Job) Priority() int {
+	if j.RawPriority.Kind == 0 {
+		return PriorityNormal
+	}
+	priority, err := strconv.Atoi(j.RawPriority.Value)
+	if err != nil {
+		return PriorityNormal
+	}
+	if _, ok := validJobPriorities[priority]; !ok {
+		return PriorityNormal
+	}
+	return priority
 }
 
 // DisplayName is the name Gitea stores, without the escaping the payload keeps for runners.

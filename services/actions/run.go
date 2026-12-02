@@ -195,6 +195,7 @@ func insertRunJob(ctx context.Context, run *actions_model.ActionRun, runAttempt 
 	needs := job.Needs()
 	isMatrixDeferred := jobparser.HasDeferredMatrix(job)
 	runsOnProblem := job.RunsOnProblem() // SetJob's encoding drops the node's null tag
+	priorityProblem := job.PriorityProblem()
 	if err := workflowJob.SetJob(id, job.EraseNeeds()); err != nil {
 		return nil, nil, false, err
 	}
@@ -235,6 +236,7 @@ func insertRunJob(ctx context.Context, run *actions_model.ActionRun, runAttempt 
 		ContinueOnError:         job.GetContinueOnError(),
 		IsMatrixDeferred:        isMatrixDeferred,
 		MaxParallel:             parseMaxParallel(id, job.Strategy.MaxParallelString),
+		Priority:                job.Priority(),
 	}
 	if isMatrixDeferred {
 		// Expansion overwrites WorkflowPayload; keep the raw payload so a rerun can re-derive the matrix.
@@ -258,6 +260,13 @@ func insertRunJob(ctx context.Context, run *actions_model.ActionRun, runAttempt 
 	invalidKey := "if"
 	if runsOnProblem != "" && runJob.Status.IsWaiting() && slots.available(runJob) {
 		invalidKey, invalidErr = "runs-on", errors.New(runsOnProblem)
+		runJob.Status, runJob.Stopped = actions_model.StatusFailure, timeutil.TimeStampNow()
+	}
+	// An invalid priority can never become a valid dispatch decision, so fail the job
+	// instead of silently clamping it to normal (which would treat bad input as highest
+	// relative to an explicit low-priority job).
+	if priorityProblem != "" && runJob.Status.IsWaiting() && slots.available(runJob) {
+		invalidKey, invalidErr = "priority", errors.New(priorityProblem)
 		runJob.Status, runJob.Stopped = actions_model.StatusFailure, timeutil.TimeStampNow()
 	}
 

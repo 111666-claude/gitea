@@ -19,6 +19,7 @@ const (
 	defaultArtifactRetentionDays  = 90
 	defaultLogRetentionDays       = 365
 	defaultRunRetentionDays       = 400
+	defaultJobPriorityMaxWait     = 30 * time.Minute
 )
 
 // Actions settings
@@ -44,6 +45,11 @@ var (
 		// runners poll together. It is a per-process limit, not a cluster-wide one.
 		MaxConcurrentTaskPicks int `ini:"MAX_CONCURRENT_TASK_PICKS"`
 
+		// JobPriorityMaxWait is how long a low-priority job may wait before aging promotes
+		// it past higher-priority ones, so a steady high-priority stream cannot starve it.
+		// 0 disables aging and makes priority ordering strict.
+		JobPriorityMaxWait time.Duration `ini:"JOB_PRIORITY_MAX_WAIT"`
+
 		ArtifactPreviewMaxSize int64 `ini:"ARTIFACT_PREVIEW_MAX_SIZE"`
 	}{
 		Enabled:                true,
@@ -53,6 +59,7 @@ var (
 		ScopedWorkflowDirs:     []string{".gitea/scoped_workflows"},
 		MaxRerunAttempts:       defaultMaxRerunAttempts,
 		MaxConcurrentTaskPicks: defaultMaxConcurrentTaskPicks,
+		JobPriorityMaxWait:     defaultJobPriorityMaxWait,
 		ArtifactPreviewMaxSize: 10 * 1024 * 1024,
 		LogRetentionDays:       defaultLogRetentionDays,
 		ArtifactRetentionDays:  defaultArtifactRetentionDays,
@@ -133,6 +140,10 @@ func loadActionsFrom(rootCfg ConfigProvider) error {
 	Actions.ZombieTaskTimeout = sec.Key("ZOMBIE_TASK_TIMEOUT").MustDuration(10 * time.Minute)
 	Actions.EndlessTaskTimeout = sec.Key("ENDLESS_TASK_TIMEOUT").MustDuration(3 * time.Hour)
 	Actions.AbandonedJobTimeout = sec.Key("ABANDONED_JOB_TIMEOUT").MustDuration(24 * time.Hour)
+	Actions.JobPriorityMaxWait = sec.Key("JOB_PRIORITY_MAX_WAIT").MustDuration(defaultJobPriorityMaxWait)
+	if Actions.JobPriorityMaxWait < 0 {
+		return errors.New("[actions] JOB_PRIORITY_MAX_WAIT must not be negative")
+	}
 
 	if !Actions.LogCompression.IsValid() {
 		return fmt.Errorf("invalid [actions] LOG_COMPRESSION: %q", Actions.LogCompression)

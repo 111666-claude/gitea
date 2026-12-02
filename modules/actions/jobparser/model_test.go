@@ -522,3 +522,63 @@ jobs:
 		}
 	})
 }
+
+func TestJobPriority(t *testing.T) {
+	parse := func(t *testing.T, priorityLine string) *Job {
+		t.Helper()
+		content := "on: push\njobs:\n  job1:\n    runs-on: ubuntu-latest\n" + priorityLine + "    steps:\n      - run: echo hi\n"
+		_, job, err := ParseRawSingleWorkflow([]byte(content))
+		require.NoError(t, err)
+		return job
+	}
+
+	t.Run("unset defaults to normal", func(t *testing.T) {
+		job := parse(t, "")
+		assert.Empty(t, job.PriorityProblem())
+		assert.Equal(t, PriorityNormal, job.Priority())
+	})
+
+	for _, tc := range []struct {
+		name string
+		line string
+		want int
+	}{
+		{"low", "    priority: -10\n", PriorityLow},
+		{"normal", "    priority: 0\n", PriorityNormal},
+		{"high", "    priority: 10\n", PriorityHigh},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			job := parse(t, tc.line)
+			assert.Empty(t, job.PriorityProblem())
+			assert.Equal(t, tc.want, job.Priority())
+		})
+	}
+
+	for _, tc := range []struct {
+		name string
+		line string
+	}{
+		{"unsupported value", "    priority: 5\n"},
+		{"string value", "    priority: high\n"},
+		{"float value", "    priority: 1.5\n"},
+		{"null value", "    priority: null\n"},
+	} {
+		t.Run("invalid: "+tc.name, func(t *testing.T) {
+			job := parse(t, tc.line)
+			assert.NotEmpty(t, job.PriorityProblem())
+			// invalid input falls back to normal, never to the highest level
+			assert.Equal(t, PriorityNormal, job.Priority())
+		})
+	}
+}
+
+func TestValidateWorkflowStaticAllowsGiteaPriority(t *testing.T) {
+	// the shared validator's GitHub key whitelist does not know `priority`;
+	// Gitea strips it for that check while keeping it for its own parser
+	_, err := ValidateWorkflowStatic([]byte("on: push\njobs:\n  build:\n    runs-on: x\n    priority: 10\n    steps: [{run: echo}]\n"))
+	assert.NoError(t, err)
+
+	// unrelated unknown keys are still rejected
+	_, err = ValidateWorkflowStatic([]byte("on: push\njobs:\n  build:\n    runs-on: x\n    bogus-key: true\n    steps: [{run: echo}]\n"))
+	assert.ErrorContains(t, err, "Unexpected value 'bogus-key'")
+}
