@@ -15,6 +15,27 @@ import (
 	"gitea.dev/modules/util"
 )
 
+// LabelFilterModeAll / LabelFilterModeAny are the accepted values of the "label_mode" query parameter.
+const (
+	LabelFilterModeAll = "all"
+	LabelFilterModeAny = "any"
+)
+
+// ParseLabelFilterMode parses the "label_mode" query parameter.
+// An empty value means no mode was specified, leaving the caller's default in effect.
+func ParseLabelFilterMode(mode string) (optional.Option[bool], error) {
+	switch mode {
+	case "":
+		return optional.None[bool](), nil
+	case LabelFilterModeAll:
+		return optional.Some(true), nil
+	case LabelFilterModeAny:
+		return optional.Some(false), nil
+	default:
+		return optional.None[bool](), util.NewInvalidArgumentErrorf("invalid label_mode: %s", mode)
+	}
+}
+
 func ParseIssueFilterStateIsClosed(state string) optional.Option[bool] {
 	switch state {
 	case "all":

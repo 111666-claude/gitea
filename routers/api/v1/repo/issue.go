@@ -48,6 +48,11 @@ func SearchIssues(ctx *context.APIContext) {
 	//   in: query
 	//   description: Comma-separated list of label names. Fetch only issues that have any of these labels. Non existent labels are discarded.
 	//   type: string
+	// - name: label_mode
+	//   in: query
+	//   description: Whether issues must have all of the given labels or only at least one. The default is any.
+	//   type: string
+	//   enum: [all, any]
 	// - name: milestones
 	//   in: query
 	//   description: Comma-separated list of milestone names. Fetch only issues that have any of these milestones. Non existent milestones are discarded.
@@ -150,14 +155,20 @@ func SearchIssues(ctx *context.APIContext) {
 	keyword := ctx.FormTrim("q")
 	isPull := common.ParseIssueFilterTypeIsPull(ctx.FormString("type"))
 
-	var includedAnyLabels []int64
+	labelModeAll, err := common.ParseLabelFilterMode(ctx.FormTrim("label_mode"))
+	if err != nil {
+		ctx.APIError(http.StatusBadRequest, err.Error())
+		return
+	}
+
+	var includedLabels []int64
 	{
 		labels := ctx.FormTrim("labels")
 		var includedLabelNames []string
 		if len(labels) > 0 {
 			includedLabelNames = strings.Split(labels, ",")
 		}
-		includedAnyLabels, err = issues_model.GetLabelIDsByNames(ctx, includedLabelNames)
+		includedLabels, err = issues_model.GetLabelIDsByNames(ctx, includedLabelNames)
 		if err != nil {
 			ctx.APIErrorInternal(err)
 			return
@@ -185,14 +196,19 @@ func SearchIssues(ctx *context.APIContext) {
 			PageSize: limit,
 			Page:     ctx.FormInt("page"),
 		},
-		Keyword:             keyword,
-		RepoIDs:             repoIDs,
-		AllPublic:           allPublic,
-		IsPull:              isPull,
-		IsClosed:            isClosed,
-		IncludedAnyLabelIDs: includedAnyLabels,
-		MilestoneIDs:        includedMilestones,
-		SortBy:              issue_indexer.SortByCreatedDesc,
+		Keyword:      keyword,
+		RepoIDs:      repoIDs,
+		AllPublic:    allPublic,
+		IsPull:       isPull,
+		IsClosed:     isClosed,
+		MilestoneIDs: includedMilestones,
+		SortBy:       issue_indexer.SortByCreatedDesc,
+	}
+	// the global search defaults to "any", only an explicit "all" switches to matching every label
+	if labelModeAll.ValueOrDefault(false) {
+		searchOpt.IncludedLabelIDs = includedLabels
+	} else {
+		searchOpt.IncludedAnyLabelIDs = includedLabels
 	}
 
 	if since != 0 {
@@ -272,6 +288,11 @@ func ListIssues(ctx *context.APIContext) {
 	//   in: query
 	//   description: comma separated list of label names. Fetch only issues that have any of this label names. Non existent labels are discarded.
 	//   type: string
+	// - name: label_mode
+	//   in: query
+	//   description: Whether issues must have all of the given labels or only at least one. The default is all.
+	//   type: string
+	//   enum: [all, any]
 	// - name: q
 	//   in: query
 	//   description: search string
@@ -338,6 +359,12 @@ func ListIssues(ctx *context.APIContext) {
 			ctx.APIErrorInternal(err)
 			return
 		}
+	}
+
+	labelModeAll, err := common.ParseLabelFilterMode(ctx.FormTrim("label_mode"))
+	if err != nil {
+		ctx.APIError(http.StatusBadRequest, err.Error())
+		return
 	}
 
 	var mileIDs []int64
@@ -409,12 +436,11 @@ func ListIssues(ctx *context.APIContext) {
 	if len(labelIDs) == 1 && labelIDs[0] == 0 {
 		searchOpt.NoLabelOnly = true
 	} else {
-		for _, labelID := range labelIDs {
-			if labelID > 0 {
-				searchOpt.IncludedLabelIDs = append(searchOpt.IncludedLabelIDs, labelID)
-			} else {
-				searchOpt.ExcludedLabelIDs = append(searchOpt.ExcludedLabelIDs, -labelID)
-			}
+		// the repository list defaults to "all", only an explicit "any" switches to matching at least one label
+		if labelModeAll.ValueOrDefault(true) {
+			searchOpt.IncludedLabelIDs = append(searchOpt.IncludedLabelIDs, labelIDs...)
+		} else {
+			searchOpt.IncludedAnyLabelIDs = append(searchOpt.IncludedAnyLabelIDs, labelIDs...)
 		}
 	}
 

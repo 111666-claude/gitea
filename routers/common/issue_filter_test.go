@@ -8,11 +8,40 @@ import (
 
 	"gitea.dev/models/unittest"
 	user_model "gitea.dev/models/user"
+	"gitea.dev/modules/optional"
 	"gitea.dev/modules/util"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestParseLabelFilterMode(t *testing.T) {
+	cases := []struct {
+		name    string
+		input   string
+		want    optional.Option[bool]
+		wantErr bool
+	}{
+		{name: "empty keeps caller default", input: "", want: optional.None[bool]()},
+		{name: "all", input: "all", want: optional.Some(true)},
+		{name: "any", input: "any", want: optional.Some(false)},
+		{name: "invalid", input: "none", wantErr: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			mode, err := ParseLabelFilterMode(tc.input)
+			if tc.wantErr {
+				assert.ErrorIs(t, err, util.ErrInvalidArgument)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.want.Has(), mode.Has())
+			if mode.Has() {
+				assert.Equal(t, tc.want.Value(), mode.Value())
+			}
+		})
+	}
+}
 
 func TestSearchIssuesRepoIDs(t *testing.T) {
 	require.NoError(t, unittest.PrepareTestDatabase())
