@@ -81,6 +81,7 @@ type Issue struct {
 	IsClosed          bool             `xorm:"INDEX(repo_closed_pull)"`
 	IsRead            bool             `xorm:"-"`
 	IsPull            bool             `xorm:"INDEX(repo_closed_pull)"` // Indicates whether is a pull request or not.
+	IsDraft           bool             `xorm:"NOT NULL DEFAULT false"`  // Draft issues are only visible to their poster until published.
 	PullRequest       *PullRequest     `xorm:"-"`
 	NumComments       int
 
@@ -546,6 +547,7 @@ func FindLatestUpdatedIssues(ctx context.Context, repoID int64, isPull optional.
 	issues := make([]*Issue, 0, pageSize)
 	err := db.GetEngine(ctx).Where("repo_id = ?", repoID).
 		And(isPullToCond(isPull)).
+		And("is_draft = ?", false).
 		OrderBy("updated_unix DESC").
 		Limit(pageSize).
 		Find(&issues)
@@ -567,6 +569,7 @@ func FindIssuesSuggestionByKeyword(ctx context.Context, repoID int64, keyword st
 	issues := make([]*Issue, 0, pageSize)
 	err := db.GetEngine(ctx).Where("repo_id = ?", repoID).
 		And(isPullToCond(isPull)).
+		And("is_draft = ?", false).
 		And(cond).
 		OrderBy("updated_unix DESC, `index` DESC").
 		Limit(pageSize).

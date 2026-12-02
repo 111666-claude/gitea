@@ -17,6 +17,11 @@
 			<span class="index">#{{.Issue.Index}}</span>
 		</h1>
 		<div class="issue-title-buttons">
+			{{if and .Issue.IsDraft .IsIssuePoster}}
+			<form class="form-fetch-action" method="post" action="{{.Issue.Link}}/publish">
+				<button type="submit" class="ui small primary button">{{ctx.Locale.Tr "repo.issues.publish"}}</button>
+			</form>
+			{{end}}
 			{{if $canEditIssueTitle}}
 			<button type="button" id="issue-title-edit-show" class="ui small basic button">{{ctx.Locale.Tr "repo.issues.edit"}}</button>
 			{{end}}
@@ -39,7 +44,9 @@
 	</form>
 	{{end}}
 	<div class="issue-title-meta flex-text-block">
-		{{if .HasMerged}}
+		{{if .Issue.IsDraft}}
+			<div class="ui grey label issue-state-label">{{svg "octicon-issue-draft"}} {{ctx.Locale.Tr "repo.issues.draft_title"}}</div>
+		{{else if .HasMerged}}
 			<div class="ui purple label issue-state-label">{{svg "octicon-git-merge" 16 "tw-mr-1"}} {{if eq .Issue.PullRequest.Status 3}}{{ctx.Locale.Tr "repo.pulls.manually_merged"}}{{else}}{{ctx.Locale.Tr "repo.pulls.merged"}}{{end}}</div>
 		{{else if .Issue.IsClosed}}
 			<div class="ui red label issue-state-label">{{svg (Iif .Issue.IsPull "octicon-git-pull-request-closed" "octicon-issue-closed")}} {{ctx.Locale.Tr "repo.issues.closed_title"}}</div>
@@ -146,3 +153,6 @@
 		</div>
 	</div>
 </div>
+{{if .Issue.IsDraft}}
+<div class="ui warning message">{{ctx.Locale.Tr "repo.issues.draft_notice"}}</div>
+{{end}}

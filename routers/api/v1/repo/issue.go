@@ -194,6 +194,9 @@ func SearchIssues(ctx *context.APIContext) {
 		MilestoneIDs:        includedMilestones,
 		SortBy:              issue_indexer.SortByCreatedDesc,
 	}
+	if ctx.IsSigned {
+		searchOpt.DraftPosterID = ctx.Doer.ID
+	}
 
 	if since != 0 {
 		searchOpt.UpdatedAfterUnix = optional.Some(since)
@@ -400,6 +403,9 @@ func ListIssues(ctx *context.APIContext) {
 		IsClosed:  isClosed,
 		SortBy:    issue_indexer.SortByCreatedDesc,
 	}
+	if ctx.IsSigned {
+		searchOpt.DraftPosterID = ctx.Doer.ID
+	}
 	if since != 0 {
 		searchOpt.UpdatedAfterUnix = optional.Some(since)
 	}
@@ -577,6 +583,7 @@ func CreateIssue(ctx *context.APIContext) {
 		Poster:   ctx.Doer,
 		Content:  form.Body,
 		Ref:      form.Ref,
+		IsDraft:  form.Draft,
 	}
 
 	assigneeIDs := make([]int64, 0)
@@ -678,6 +685,21 @@ func EditIssue(ctx *context.APIContext) {
 	if !issue.IsPoster(ctx.Doer.ID) && !canWrite {
 		ctx.Status(http.StatusForbidden)
 		return
+	}
+
+	if form.Draft != nil {
+		if *form.Draft {
+			if !issue.IsDraft {
+				ctx.APIError(http.StatusUnprocessableEntity, "a published issue cannot be converted back to a draft")
+				return
+			}
+		} else if issue.IsDraft {
+			// publishing a draft is only allowed for its poster, getRepoIssueByIndexForDoer hides drafts from everyone else
+			if err := issue_service.PublishIssue(ctx, ctx.Doer, issue); err != nil {
+				ctx.APIErrorInternal(err)
+				return
+			}
+		}
 	}
 
 	// Fail fast: if content_version is provided and already stale, reject
@@ -960,6 +982,11 @@ func getRepoIssueByIndexForDoer(ctx *context.APIContext, index int64) *issues_mo
 		return nil
 	}
 	if !ctx.Repo.Permission.CanReadIssuesOrPulls(issue.IsPull) {
+		ctx.APIErrorNotFound()
+		return nil
+	}
+	// draft issues are only visible to their poster
+	if issue.IsDraft && (ctx.Doer == nil || !issue.IsPoster(ctx.Doer.ID)) {
 		ctx.APIErrorNotFound()
 		return nil
 	}

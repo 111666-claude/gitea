@@ -185,12 +185,13 @@ func UpdateMilestoneCounters(ctx context.Context, id int64) error {
 	_, err := e.ID(id).
 		Cols("num_issues", "num_closed_issues").
 		SetExpr("num_issues", builder.Select("count(*)").From("issue").Where(
-			builder.Eq{"milestone_id": id},
+			builder.Eq{"milestone_id": id, "is_draft": false},
 		)).
 		SetExpr("num_closed_issues", builder.Select("count(*)").From("issue").Where(
 			builder.Eq{
 				"milestone_id": id,
 				"is_closed":    true,
+				"is_draft":     false,
 			},
 		)).
 		Update(&Milestone{})

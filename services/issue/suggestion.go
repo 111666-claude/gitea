@@ -31,6 +31,10 @@ func GetSuggestion(ctx context.Context, repo *repo_model.Repository, isPull opti
 			if err != nil && !issues_model.IsErrIssueNotExist(err) {
 				return nil, err
 			}
+			// drafts are not suggested, they are only visible to their poster
+			if issueByIndex != nil && issueByIndex.IsDraft {
+				issueByIndex = nil
+			}
 			if issueByIndex != nil {
 				excludedID = issueByIndex.ID
 				pageSize--

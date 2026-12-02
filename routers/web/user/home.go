@@ -407,10 +407,11 @@ func buildIssueOverview(ctx *context.Context, unitType unit.Type) {
 
 	isPullList := unitType == unit.TypePullRequests
 	opts := &issues_model.IssuesOptions{
-		IsPull:     optional.Some(isPullList),
-		SortType:   sortType,
-		IsArchived: optional.Some(false),
-		Doer:       ctx.Doer,
+		IsPull:        optional.Some(isPullList),
+		SortType:      sortType,
+		IsArchived:    optional.Some(false),
+		Doer:          ctx.Doer,
+		DraftPosterID: ctx.Doer.ID,
 	}
 	// --------------------------------------------------------------------------
 	// Build opts (IssuesOptions), which contains filter information.

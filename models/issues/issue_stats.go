@@ -135,6 +135,8 @@ func applyIssuesOptions(sess db.Session, opts *IssuesOptions, issueIDs []int64) 
 		sess.And("issue.repo_id = ?", opts.RepoIDs[0])
 	}
 
+	applyDraftCondition(sess, opts.DraftPosterID)
+
 	if len(issueIDs) > 0 {
 		sess.In("issue.id", issueIDs)
 	}

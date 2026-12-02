@@ -176,6 +176,11 @@ func GetActionIssue(ctx *context.Context, accessModeOpt ...perm.AccessMode) *iss
 		ctx.NotFound()
 		return nil
 	}
+	// draft issues are only visible to their poster
+	if issue.IsDraft && (ctx.Doer == nil || !issue.IsPoster(ctx.Doer.ID)) {
+		ctx.NotFound()
+		return nil
+	}
 	if err = issue.LoadAttributes(ctx); err != nil {
 		ctx.ServerErrorAuto(err)
 		return nil
@@ -197,6 +202,11 @@ func getActionIssues(ctx *context.Context, accessMode perm.AccessMode) issues_mo
 		}
 		issue.Repo = ctx.Repo.Repository
 		if !ctx.Repo.Permission.CanAccess(accessMode, util.Iif(issue.IsPull, unit.TypePullRequests, unit.TypeIssues)) {
+			ctx.NotFound()
+			return nil
+		}
+		// draft issues are only visible to their poster
+		if issue.IsDraft && (ctx.Doer == nil || !issue.IsPoster(ctx.Doer.ID)) {
 			ctx.NotFound()
 			return nil
 		}
@@ -232,6 +242,12 @@ func GetIssueInfo(ctx *context.Context) {
 			ctx.HTTPError(http.StatusNotFound)
 			return
 		}
+	}
+
+	// draft issues are only visible to their poster
+	if issue.IsDraft && (ctx.Doer == nil || !issue.IsPoster(ctx.Doer.ID)) {
+		ctx.HTTPError(http.StatusNotFound)
+		return
 	}
 
 	ctx.JSON(http.StatusOK, map[string]any{

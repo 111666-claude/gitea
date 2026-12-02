@@ -81,6 +81,12 @@ func NewIssue(ctx context.Context, repo *repo_model.Repository, perm access_mode
 		return err
 	}
 
+	if issue.IsDraft {
+		// drafts are private to their poster: no notifications, no indexing, no activity.
+		// Everything is triggered by PublishIssue instead.
+		return nil
+	}
+
 	notify_service.NewIssue(ctx, issue, mentions)
 	if len(issue.Labels) > 0 {
 		notify_service.IssueChangeLabels(ctx, issue.Poster, issue, issue.Labels, nil)
@@ -96,6 +102,31 @@ func NewIssue(ctx context.Context, repo *repo_model.Repository, perm access_mode
 	}
 	notify_service.IssueChangeProjects(ctx, issue.Poster, issue, addedProjectIDs, nil)
 
+	return nil
+}
+
+// PublishIssue publishes a draft issue, making it visible to everyone and triggering
+// the notifications, indexing and counters that were deferred at creation.
+// It is idempotent: concurrent or repeated publishes only take effect once.
+func PublishIssue(ctx context.Context, doer *user_model.User, issue *issues_model.Issue) error {
+	if !issue.IsDraft || issue.IsPull {
+		return nil
+	}
+
+	published, err := issues_model.PublishDraftIssue(ctx, doer, issue)
+	if err != nil {
+		return err
+	}
+	if !published {
+		// a concurrent request already published it
+		return nil
+	}
+
+	mentions, err := issues_model.FindAndUpdateIssueMentions(ctx, issue, doer, issue.Content)
+	if err != nil {
+		return err
+	}
+	notify_service.NewIssue(ctx, issue, mentions)
 	return nil
 }
 
@@ -220,8 +251,11 @@ func deleteIssue(ctx context.Context, issue *issues_model.Issue) ([]string, erro
 			return nil, err
 		}
 
-		if err := issues_model.DecrRepoIssueNumbers(ctx, issue.RepoID, issue.IsPull, true, issue.IsClosed); err != nil {
-			return nil, err
+		// drafts were never counted, there is nothing to decrease for them
+		if !issue.IsDraft {
+			if err := issues_model.DecrRepoIssueNumbers(ctx, issue.RepoID, issue.IsPull, true, issue.IsClosed); err != nil {
+				return nil, err
+			}
 		}
 
 		if err := issues_model.UpdateMilestoneCounters(ctx, issue.MilestoneID); err != nil {

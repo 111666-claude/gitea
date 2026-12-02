@@ -217,6 +217,12 @@ func DeleteIssue(ctx *context.Context) {
 		return
 	}
 
+	// draft issues can be deleted by their poster, published ones only by repo admins
+	if !ctx.Repo.Permission.IsAdmin() && !(issue.IsDraft && issue.IsPoster(ctx.Doer.ID)) {
+		ctx.NotFound()
+		return
+	}
+
 	if err := issue_service.DeleteIssue(ctx, ctx.Doer, issue); err != nil {
 		ctx.ServerErrorAuto(err)
 		return
@@ -228,6 +234,27 @@ func DeleteIssue(ctx *context.Context) {
 	}
 
 	ctx.Redirect(ctx.Repo.Repository.Link()+"/issues", http.StatusSeeOther)
+}
+
+// PublishIssue publishes a draft issue, making it visible to everyone
+func PublishIssue(ctx *context.Context) {
+	issue := GetActionIssue(ctx)
+	if issue == nil {
+		return
+	}
+
+	// only the poster can publish their draft, GetActionIssue already hides drafts from everyone else
+	if !issue.IsDraft || !issue.IsPoster(ctx.Doer.ID) {
+		ctx.NotFound()
+		return
+	}
+
+	if err := issue_service.PublishIssue(ctx, ctx.Doer, issue); err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	ctx.JSONRedirect(issue.Link())
 }
 
 func toSet[ItemType any, KeyType comparable](slice []ItemType, keyFunc func(ItemType) KeyType) container.Set[KeyType] {
@@ -374,6 +401,7 @@ func NewIssuePost(ctx *context.Context) {
 		MilestoneID: milestoneID,
 		Content:     content,
 		Ref:         form.Ref,
+		IsDraft:     form.IsDraft,
 	}
 
 	if err := issue_service.NewIssue(ctx, repo, ctx.Repo.Permission, issue, labelIDs, attachments, assigneeIDs, projectIDs); err != nil {

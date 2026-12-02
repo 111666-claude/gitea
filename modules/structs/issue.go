@@ -84,6 +84,8 @@ type Issue struct {
 	PinOrder int `json:"pin_order"`
 	// The version of the issue content for optimistic locking
 	ContentVersion int `json:"content_version"`
+	// Whether the issue is a draft only visible to its poster
+	Draft bool `json:"draft"`
 }
 
 // CreateIssueOption options to create one issue
@@ -104,6 +106,8 @@ type CreateIssueOption struct {
 	// list of project ids
 	Projects []int64 `json:"projects"`
 	Closed   bool    `json:"closed"`
+	// create the issue as a draft only visible to the poster, publish it later
+	Draft bool `json:"draft"`
 }
 
 // EditIssueOption options for editing an issue
@@ -124,6 +128,8 @@ type EditIssueOption struct {
 	RemoveDeadline *bool                    `json:"unset_due_date"`
 	// The current version of the issue content to detect conflicts during editing
 	ContentVersion *int `json:"content_version"`
+	// Set to false to publish a draft issue
+	Draft *bool `json:"draft"`
 }
 
 // IssueAssigneesOption options for adding/removing issue assignees

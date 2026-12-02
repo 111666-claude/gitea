@@ -267,6 +267,9 @@ func SearchRepoIssuesJSON(ctx *context.Context) {
 		IsClosed: isClosed,
 		SortBy:   issue_indexer.SortByCreatedDesc,
 	}
+	if ctx.IsSigned {
+		searchOpt.DraftPosterID = ctx.Doer.ID
+	}
 
 	projectIDs := parseProjectIDsFromQuery(ctx)
 	if len(projectIDs) == 1 && projectIDs[0] == -1 {
@@ -417,7 +420,9 @@ func prepareIssueFilterAndList(ctx *context.Context, milestoneID int64, projectI
 	posterUserID := shared_user.GetPossibleDoerUserIDByName(ctx, posterUsername)
 	var mentionedID, reviewRequestedID, reviewedID int64
 
+	var draftPosterID int64
 	if ctx.IsSigned {
+		draftPosterID = ctx.Doer.ID
 		switch viewType {
 		case "created_by":
 			posterUserID = strconv.FormatInt(ctx.Doer.ID, 10)
@@ -464,6 +469,7 @@ func prepareIssueFilterAndList(ctx *context.Context, milestoneID int64, projectI
 		ReviewedID:        reviewedID,
 		IsPull:            isPullOption,
 		IssueIDs:          nil,
+		DraftPosterID:     draftPosterID,
 	}
 
 	if keyword != "" {
@@ -543,6 +549,7 @@ func prepareIssueFilterAndList(ctx *context.Context, milestoneID int64, projectI
 			LabelIDs:          preparedLabelFilter.SelectedLabelIDs,
 			SortType:          sortType,
 			IssueIDs:          keywordMatchedIssueIDs,
+			DraftPosterID:     draftPosterID,
 		})
 		if err != nil {
 			ctx.ServerErrorAuto(err)

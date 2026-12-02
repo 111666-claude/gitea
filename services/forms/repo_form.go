@@ -358,6 +358,7 @@ type CreateIssueForm struct {
 	Content             string
 	Files               []string
 	AllowMaintainerEdit bool
+	IsDraft             bool `form:"is_draft"`
 }
 
 // CreateCommentForm form for creating comment

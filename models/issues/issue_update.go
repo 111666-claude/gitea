@@ -139,20 +139,22 @@ func updateIssueNumbers(ctx context.Context, issue *Issue, doer *user_model.User
 		}
 	}
 
-	// update repository's issue closed number
-	switch cmtType {
-	case CommentTypeClose, CommentTypeMergePull:
-		// only increase closed count
-		if err := IncrRepoIssueNumbers(ctx, issue.RepoID, issue.IsPull, false); err != nil {
-			return nil, err
+	// update repository's issue closed number, drafts are not counted at all until they are published
+	if !issue.IsDraft {
+		switch cmtType {
+		case CommentTypeClose, CommentTypeMergePull:
+			// only increase closed count
+			if err := IncrRepoIssueNumbers(ctx, issue.RepoID, issue.IsPull, false); err != nil {
+				return nil, err
+			}
+		case CommentTypeReopen:
+			// only decrease closed count
+			if err := DecrRepoIssueNumbers(ctx, issue.RepoID, issue.IsPull, false, true); err != nil {
+				return nil, err
+			}
+		default:
+			return nil, fmt.Errorf("invalid comment type: %d", cmtType)
 		}
-	case CommentTypeReopen:
-		// only decrease closed count
-		if err := DecrRepoIssueNumbers(ctx, issue.RepoID, issue.IsPull, false, true); err != nil {
-			return nil, err
-		}
-	default:
-		return nil, fmt.Errorf("invalid comment type: %d", cmtType)
 	}
 
 	return CreateComment(ctx, &CreateCommentOptions{
@@ -405,9 +407,11 @@ func NewIssueWithIndex(ctx context.Context, doer *user_model.User, opts NewIssue
 		}
 	}
 
-	// Update repository issue total count
-	if err := IncrRepoIssueNumbers(ctx, opts.Repo.ID, opts.Issue.IsPull, true); err != nil {
-		return err
+	// Update repository issue total count, drafts are only counted once they are published
+	if !opts.Issue.IsDraft {
+		if err := IncrRepoIssueNumbers(ctx, opts.Repo.ID, opts.Issue.IsPull, true); err != nil {
+			return err
+		}
 	}
 
 	if len(opts.LabelIDs) > 0 {
@@ -446,6 +450,10 @@ func NewIssueWithIndex(ctx context.Context, doer *user_model.User, opts NewIssue
 		return err
 	}
 
+	// cross references of drafts would leak their existence to other issues, they are created on publish instead
+	if opts.Issue.IsDraft {
+		return nil
+	}
 	return opts.Issue.AddCrossReferences(ctx, doer, false)
 }
 
@@ -473,6 +481,46 @@ func NewIssue(ctx context.Context, repo *repo_model.Repository, issue *Issue, la
 			return fmt.Errorf("newIssue: %w", err)
 		}
 		return nil
+	})
+}
+
+// PublishDraftIssue marks a draft issue as published and applies the counters that were
+// deferred at creation. It returns false when the issue was already published, the
+// conditional update makes concurrent publish requests safe.
+func PublishDraftIssue(ctx context.Context, doer *user_model.User, issue *Issue) (published bool, err error) {
+	return db.WithTx2(ctx, func(ctx context.Context) (bool, error) {
+		cnt, err := db.GetEngine(ctx).Where("id = ? AND is_draft = ?", issue.ID, true).
+			Cols("is_draft").Update(&Issue{IsDraft: false})
+		if err != nil {
+			return false, fmt.Errorf("PublishDraftIssue: %w", err)
+		}
+		if cnt == 0 {
+			return false, nil
+		}
+
+		if err := IncrRepoIssueNumbers(ctx, issue.RepoID, issue.IsPull, true); err != nil {
+			return false, err
+		}
+		if issue.IsClosed {
+			if err := IncrRepoIssueNumbers(ctx, issue.RepoID, issue.IsPull, false); err != nil {
+				return false, err
+			}
+		}
+
+		if issue.MilestoneID > 0 {
+			if err := UpdateMilestoneCounters(ctx, issue.MilestoneID); err != nil {
+				return false, err
+			}
+		}
+
+		if err := issue.LoadAttributes(ctx); err != nil {
+			return false, err
+		}
+		if err := issue.AddCrossReferences(ctx, doer, false); err != nil {
+			return false, err
+		}
+		issue.IsDraft = false
+		return true, nil
 	})
 }
 

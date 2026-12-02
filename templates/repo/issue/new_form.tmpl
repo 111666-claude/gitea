@@ -33,6 +33,9 @@
 						{{template "repo/issue/comment_tab" .}}
 					{{end}}
 					<div class="flex-text-block tw-justify-end">
+						{{if not .PageIsComparePull}}
+							<button type="submit" class="ui button" name="is_draft" value="1">{{ctx.Locale.Tr "repo.issues.save_draft"}}</button>
+						{{end}}
 						<button type="submit" class="ui primary button">
 							{{if .PageIsComparePull}}
 								{{ctx.Locale.Tr "repo.pulls.create"}}

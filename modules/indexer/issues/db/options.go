@@ -80,6 +80,7 @@ func ToDBOptions(ctx context.Context, options *internal.SearchOptions) (*issue_m
 		Owner:              nil,
 		Team:               nil,
 		Doer:               nil,
+		DraftPosterID:      options.DraftPosterID,
 	}
 
 	if len(options.MilestoneIDs) == 1 && options.MilestoneIDs[0] == 0 {

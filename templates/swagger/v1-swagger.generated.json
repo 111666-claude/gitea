@@ -27318,6 +27318,11 @@
           "type": "boolean",
           "x-go-name": "Closed"
         },
+        "draft": {
+          "description": "create the issue as a draft only visible to the poster, publish it later",
+          "type": "boolean",
+          "x-go-name": "Draft"
+        },
         "due_date": {
           "type": "string",
           "format": "date-time",
@@ -28811,6 +28816,11 @@
           "type": "integer",
           "format": "int64",
           "x-go-name": "ContentVersion"
+        },
+        "draft": {
+          "description": "Set to false to publish a draft issue",
+          "type": "boolean",
+          "x-go-name": "Draft"
         },
         "due_date": {
           "description": "Deadline is the updated due date for the issue, use null or empty string to remove the deadline",
@@ -30555,6 +30565,11 @@
           "type": "string",
           "format": "date-time",
           "x-go-name": "Created"
+        },
+        "draft": {
+          "description": "Whether the issue is a draft only visible to its poster",
+          "type": "boolean",
+          "x-go-name": "Draft"
         },
         "due_date": {
           "type": "string",

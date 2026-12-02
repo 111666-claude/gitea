@@ -1349,7 +1349,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 				m.Post("/reactions/{action}", web.Bind[*forms.ReactionForm](), repo.ChangeIssueReaction)
 				m.Post("/lock", web.Bind[*forms.IssueLockForm](), repo.LockIssue)
 				m.Post("/unlock", repo.UnlockIssue)
-				m.Post("/delete", reqRepoAdmin, repo.DeleteIssue)
+				m.Post("/publish", repo.PublishIssue)
+				m.Post("/delete", repo.DeleteIssue)
 				m.Post("/content-history/soft-delete", repo.SoftDeleteContentHistory)
 			})
 

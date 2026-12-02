@@ -537,7 +537,11 @@ func updateLabelCols(ctx context.Context, l *Label, cols ...string) error {
 	_, err := db.GetEngine(ctx).ID(l.ID).
 		SetExpr("num_issues",
 			builder.Select("count(*)").From("issue_label").
-				Where(builder.Eq{"label_id": l.ID}),
+				InnerJoin("issue", "issue_label.issue_id = issue.id").
+				Where(builder.Eq{
+					"issue_label.label_id": l.ID,
+					"issue.is_draft":       false,
+				}),
 		).
 		SetExpr("num_closed_issues",
 			builder.Select("count(*)").From("issue_label").
@@ -545,6 +549,7 @@ func updateLabelCols(ctx context.Context, l *Label, cols ...string) error {
 				Where(builder.Eq{
 					"issue_label.label_id": l.ID,
 					"issue.is_closed":      true,
+					"issue.is_draft":       false,
 				}),
 		).
 		Cols(cols...).Update(l)

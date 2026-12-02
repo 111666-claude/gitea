@@ -26,6 +26,12 @@ func getIssueIndexerData(ctx context.Context, issueID int64) (*internal.IndexerD
 		return nil, false, err
 	}
 
+	// draft issues are only visible to their poster, reporting them as non-existing
+	// keeps them out of the index and removes them if they were indexed before
+	if issue.IsDraft {
+		return nil, false, nil
+	}
+
 	// FIXME: what if users want to search for a review comment of a pull request?
 	//        The comment type is CommentTypeCode or CommentTypeReview.
 	//        But LoadDiscussComments only loads CommentTypeComment.

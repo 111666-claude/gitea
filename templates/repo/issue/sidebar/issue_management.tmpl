@@ -1,4 +1,5 @@
-{{if and .IsRepoAdmin (not .Repository.IsArchived)}}
+{{$canManageIssue := and .IsRepoAdmin (not .Repository.IsArchived)}}
+{{if $canManageIssue}}
 	<div class="divider"></div>
 
 	{{/* Pin issue */}}
@@ -79,6 +80,8 @@
 			</form>
 		</div>
 	</dialog>
+{{end}}
+{{if or $canManageIssue (and .Issue.IsDraft .IsIssuePoster (not .Repository.IsArchived))}}
 	<button type="button" class="tw-mt-1 fluid ui show-modal button" data-modal="#sidebar-delete-issue">
 		{{svg "octicon-trash"}}
 		{{ctx.Locale.Tr "repo.issues.delete"}}

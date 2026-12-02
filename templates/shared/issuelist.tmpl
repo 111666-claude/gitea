@@ -20,6 +20,7 @@
 				<div class="item-header">
 					<div class="tw-min-w-0">
 						<a class="list-item-large-title" href="{{if $issue.Link}}{{$issue.Link}}{{else}}{{$root.Link}}/{{$issue.Index}}{{end}}">{{$issue.Title | ctx.RenderUtils.RenderIssueSimpleTitle}}</a>
+						{{if $issue.IsDraft}}<span class="ui basic tiny label">{{ctx.Locale.Tr "repo.issues.draft_title"}}</span>{{end}}
 						{{if $issue.IsPull}}
 							{{if (index $root.CommitStatuses $issue.PullRequest.ID)}}
 								{{template "repo/commit_statuses" dict "Status" (index $root.CommitLastStatus $issue.PullRequest.ID) "Statuses" (index $root.CommitStatuses $issue.PullRequest.ID) "AdditionalClasses" "tw-text-16 tw-align-[calc(0.5cap-9px)]"}}

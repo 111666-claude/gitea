@@ -62,6 +62,12 @@ func DeleteWikiPage(ctx context.Context, doer *user_model.User, repo *repo_model
 }
 
 func shouldSendCommentChangeNotification(ctx context.Context, comment *issues_model.Comment) bool {
+	if err := comment.LoadIssue(ctx); err != nil {
+		log.Error("LoadIssue: %v", err)
+		return false
+	} else if comment.Issue.IsDraft {
+		return false
+	}
 	if err := comment.LoadReview(ctx); err != nil {
 		log.Error("LoadReview: %v", err)
 		return false
@@ -77,6 +83,10 @@ func CreateIssueComment(ctx context.Context, doer *user_model.User, repo *repo_m
 	issue *issues_model.Issue, comment *issues_model.Comment, mentions []*user_model.User,
 ) {
 	defer recoverPanic()
+
+	if issue.IsDraft {
+		return
+	}
 
 	if !shouldSendCommentChangeNotification(ctx, comment) {
 		return
@@ -100,6 +110,10 @@ func NewIssue(ctx context.Context, issue *issues_model.Issue, mentions []*user_m
 func IssueChangeStatus(ctx context.Context, doer *user_model.User, commitID string, issue *issues_model.Issue, actionComment *issues_model.Comment, closeOrReopen bool) {
 	defer recoverPanic()
 
+	if issue.IsDraft {
+		return
+	}
+
 	for _, notifier := range notifiers {
 		notifier.IssueChangeStatus(ctx, doer, commitID, issue, actionComment, closeOrReopen)
 	}
@@ -108,6 +122,10 @@ func IssueChangeStatus(ctx context.Context, doer *user_model.User, commitID stri
 // DeleteIssue notify when some issue deleted
 func DeleteIssue(ctx context.Context, doer *user_model.User, issue *issues_model.Issue) {
 	defer recoverPanic()
+
+	if issue.IsDraft {
+		return
+	}
 
 	for _, notifier := range notifiers {
 		notifier.DeleteIssue(ctx, doer, issue)
@@ -287,6 +305,10 @@ func DeleteRelease(ctx context.Context, doer *user_model.User, rel *repo_model.R
 func IssueChangeMilestone(ctx context.Context, doer *user_model.User, issue *issues_model.Issue, oldMilestoneID int64) {
 	defer recoverPanic()
 
+	if issue.IsDraft {
+		return
+	}
+
 	for _, notifier := range notifiers {
 		notifier.IssueChangeMilestone(ctx, doer, issue, oldMilestoneID)
 	}
@@ -296,6 +318,10 @@ func IssueChangeMilestone(ctx context.Context, doer *user_model.User, issue *iss
 func IssueChangeContent(ctx context.Context, doer *user_model.User, issue *issues_model.Issue, oldContent string) {
 	defer recoverPanic()
 
+	if issue.IsDraft {
+		return
+	}
+
 	for _, notifier := range notifiers {
 		notifier.IssueChangeContent(ctx, doer, issue, oldContent)
 	}
@@ -304,6 +330,10 @@ func IssueChangeContent(ctx context.Context, doer *user_model.User, issue *issue
 // IssueChangeAssignee notifies change content to notifiers
 func IssueChangeAssignee(ctx context.Context, doer *user_model.User, issue *issues_model.Issue, assignee *user_model.User, removed bool, comment *issues_model.Comment) {
 	defer recoverPanic()
+
+	if issue.IsDraft {
+		return
+	}
 
 	for _, notifier := range notifiers {
 		notifier.IssueChangeAssignee(ctx, doer, issue, assignee, removed, comment)
@@ -323,6 +353,10 @@ func PullRequestReviewRequest(ctx context.Context, doer *user_model.User, issue 
 func IssueClearLabels(ctx context.Context, doer *user_model.User, issue *issues_model.Issue) {
 	defer recoverPanic()
 
+	if issue.IsDraft {
+		return
+	}
+
 	for _, notifier := range notifiers {
 		notifier.IssueClearLabels(ctx, doer, issue)
 	}
@@ -332,6 +366,10 @@ func IssueClearLabels(ctx context.Context, doer *user_model.User, issue *issues_
 func IssueChangeTitle(ctx context.Context, doer *user_model.User, issue *issues_model.Issue, oldTitle string) {
 	defer recoverPanic()
 
+	if issue.IsDraft {
+		return
+	}
+
 	for _, notifier := range notifiers {
 		notifier.IssueChangeTitle(ctx, doer, issue, oldTitle)
 	}
@@ -340,6 +378,10 @@ func IssueChangeTitle(ctx context.Context, doer *user_model.User, issue *issues_
 // IssueChangeRef notifies change reference to notifiers
 func IssueChangeRef(ctx context.Context, doer *user_model.User, issue *issues_model.Issue, oldRef string) {
 	defer recoverPanic()
+
+	if issue.IsDraft {
+		return
+	}
 
 	for _, notifier := range notifiers {
 		notifier.IssueChangeRef(ctx, doer, issue, oldRef)
@@ -352,6 +394,10 @@ func IssueChangeLabels(ctx context.Context, doer *user_model.User, issue *issues
 ) {
 	defer recoverPanic()
 
+	if issue.IsDraft {
+		return
+	}
+
 	for _, notifier := range notifiers {
 		notifier.IssueChangeLabels(ctx, doer, issue, addedLabels, removedLabels)
 	}
@@ -360,6 +406,10 @@ func IssueChangeLabels(ctx context.Context, doer *user_model.User, issue *issues
 func IssueChangeProjects(ctx context.Context, doer *user_model.User, issue *issues_model.Issue, addedProjectIDs, removedProjectIDs []int64) {
 	defer recoverPanic()
 
+	if issue.IsDraft {
+		return
+	}
+
 	for _, notifier := range notifiers {
 		notifier.IssueChangeProjects(ctx, doer, issue, addedProjectIDs, removedProjectIDs)
 	}
@@ -367,6 +417,10 @@ func IssueChangeProjects(ctx context.Context, doer *user_model.User, issue *issu
 
 func IssueChangeProjectColumn(ctx context.Context, doer *user_model.User, issue *issues_model.Issue, oldColumnID int64, newColumn *project_model.Column) {
 	defer recoverPanic()
+
+	if issue.IsDraft {
+		return
+	}
 
 	for _, notifier := range notifiers {
 		notifier.IssueChangeProjectColumn(ctx, doer, issue, oldColumnID, newColumn)

@@ -259,6 +259,11 @@ func prepareIssueViewLoad(ctx *context.Context) *issues_model.Issue {
 		ctx.ServerErrorAuto(err)
 		return nil
 	}
+	// draft issues are only visible to their poster
+	if issue.IsDraft && (ctx.Doer == nil || !issue.IsPoster(ctx.Doer.ID)) {
+		ctx.NotFound()
+		return nil
+	}
 	issue.Repo = ctx.Repo.Repository
 	ctx.Data["Issue"] = issue
 

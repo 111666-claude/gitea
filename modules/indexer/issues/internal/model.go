@@ -112,6 +112,10 @@ type SearchOptions struct {
 	UpdatedAfterUnix  optional.Option[int64]
 	UpdatedBeforeUnix optional.Option[int64]
 
+	// DraftPosterID keeps the drafts of this user in the results, drafts of other users are always hidden.
+	// Only the database indexer evaluates it, the other backends never contain drafts.
+	DraftPosterID int64
+
 	Paginator *db.ListOptions
 
 	SortBy SortBy // sort by field

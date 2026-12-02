@@ -64,6 +64,7 @@ func toIssue(ctx context.Context, doer *user_model.User, issue *issues_model.Iss
 
 		TimeEstimate:   issue.TimeEstimate,
 		ContentVersion: issue.ContentVersion,
+		Draft:          issue.IsDraft,
 	}
 
 	if issue.Repo != nil {

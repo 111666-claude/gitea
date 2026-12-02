@@ -54,6 +54,9 @@ type IssuesOptions struct { //nolint:revive // export stutter
 	Owner          *user_model.User   // issues permission scope, it could be an organization or a user
 	Team           *organization.Team // issues permission scope
 	Doer           *user_model.User   // issues permission scope
+
+	// DraftPosterID keeps the drafts of this user (usually the doer) visible, drafts of other users are always hidden
+	DraftPosterID int64
 }
 
 // Copy returns a copy of the options.
@@ -232,6 +235,8 @@ func applyConditions(sess db.Session, opts *IssuesOptions) {
 
 	applyRepoConditions(sess, opts)
 
+	applyDraftCondition(sess, opts.DraftPosterID)
+
 	if opts.IsClosed.Has() {
 		sess.And("issue.is_closed=?", opts.IsClosed.Value())
 	}
@@ -365,6 +370,15 @@ func issuePullAccessibleRepoCond(repoIDstr string, userID int64, owner *user_mod
 		)
 	}
 	return cond
+}
+
+// applyDraftCondition hides draft issues from everyone except their poster
+func applyDraftCondition(sess db.Session, draftPosterID int64) {
+	if draftPosterID > 0 {
+		sess.And(builder.Or(builder.Eq{"issue.is_draft": false}, builder.Eq{"issue.poster_id": draftPosterID}))
+	} else {
+		sess.And(builder.Eq{"issue.is_draft": false})
+	}
 }
 
 func applyAssigneeCondition(sess db.Session, assigneeID string) {
