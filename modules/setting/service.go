@@ -10,6 +10,7 @@ import (
 
 	"gitea.dev/modules/glob"
 	"gitea.dev/modules/log"
+	"gitea.dev/modules/routepolicy"
 	"gitea.dev/modules/structs"
 )
 
@@ -42,6 +43,7 @@ var Service = struct {
 	ShowMilestonesDashboardPage             bool
 	RequireSignInViewStrict                 bool
 	BlockAnonymousAccessExpensive           bool
+	RequireSignInViewRoutePolicy            *routepolicy.Policy
 	EnableNotifyMail                        bool
 	EnableBasicAuth                         bool
 	EnablePasskeyAuth                       bool
@@ -169,6 +171,13 @@ func loadServiceFrom(rootCfg ConfigProvider) {
 		if !Service.BlockAnonymousAccessExpensive {
 			log.Fatal("Invalid config option: REQUIRE_SIGNIN_VIEW = %s", s)
 		}
+	}
+
+	// The route policy is compiled once at startup so every node with the same
+	// configuration evaluates identical rules; malformed rules refuse startup.
+	Service.RequireSignInViewRoutePolicy, err = routepolicy.Parse(sec.Key("REQUIRE_SIGNIN_VIEW_ROUTE_POLICY").String())
+	if err != nil {
+		log.Fatal("Invalid config option REQUIRE_SIGNIN_VIEW_ROUTE_POLICY: %v", err)
 	}
 
 	Service.EnableBasicAuth = sec.Key("ENABLE_BASIC_AUTHENTICATION").MustBool(true)

@@ -19,6 +19,7 @@ import (
 	"gitea.dev/modules/metrics"
 	"gitea.dev/modules/public"
 	"gitea.dev/modules/reqctx"
+	"gitea.dev/modules/routepolicy"
 	"gitea.dev/modules/session"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/storage"
@@ -225,8 +226,13 @@ func verifyAuthWithOptionsWeb(options *common.VerifyOptions) func(ctx *context.C
 		}
 
 		if options.SignInRequired && !ctx.IsSigned {
-			ctx.RedirectForLogin(middleware.RedirectLinkUserLogin(ctx.Req))
-			return
+			// An explicit route-policy allow rule keeps this registered view
+			// category public even under strict REQUIRE_SIGNIN_VIEW; the
+			// resource permission checks later in the chain still apply.
+			if !(options.RoutePolicyAllowAnonymous && common.AnonymousRoutePolicyDecision(ctx.Req) == routepolicy.DecisionAllow) {
+				ctx.RedirectForLogin(middleware.RedirectLinkUserLogin(ctx.Req))
+				return
+			}
 		}
 
 		// Redirect to log in page if auto-signin info is provided and has not signed in.
@@ -310,7 +316,7 @@ func Routes() *web.Router {
 
 	mid = append(mid, goGet)
 	mid = append(mid, common.PageGlobalData)
-	mid = append(mid, common.BlockExpensive(), common.QoS(), web.RouterMockPoint(RouterMockPointBeforeWebRoutes))
+	mid = append(mid, common.RoutePolicyGuard(), common.BlockExpensive(), common.QoS(), web.RouterMockPoint(RouterMockPointBeforeWebRoutes))
 
 	webRoutes := web.NewRouter()
 	webRoutes.AfterRouting(mid...)
@@ -354,8 +360,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 	reqSignOut := verifyAuthWithOptionsWeb(&common.VerifyOptions{SignOutRequired: true})
 	// middleware: optional sign in (if signed in, use the user as doer, if not, no doer)
 	optSignInHome := verifyAuthWithOptionsWeb(&common.VerifyOptions{SignInRequired: false}) // site home doesn't need "require sign-in" protection
-	optSignIn := verifyAuthWithOptionsWeb(&common.VerifyOptions{SignInRequired: setting.Service.RequireSignInViewStrict})
-	optExploreSignIn := verifyAuthWithOptionsWeb(&common.VerifyOptions{SignInRequired: setting.Service.RequireSignInViewStrict || setting.Service.Explore.RequireSigninView})
+	optSignIn := verifyAuthWithOptionsWeb(&common.VerifyOptions{SignInRequired: setting.Service.RequireSignInViewStrict, RoutePolicyAllowAnonymous: true})
+	optExploreSignIn := verifyAuthWithOptionsWeb(&common.VerifyOptions{SignInRequired: setting.Service.RequireSignInViewStrict || setting.Service.Explore.RequireSigninView, RoutePolicyAllowAnonymous: true})
 	// middleware: only apply CrossOriginProtection
 	crossOriginProtect := verifyAuthWithOptionsWeb(&common.VerifyOptions{DisableCrossOriginProtection: false})
 

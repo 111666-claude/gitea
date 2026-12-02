@@ -80,6 +80,7 @@ import (
 	"gitea.dev/modules/cachegroup"
 	"gitea.dev/modules/httplib"
 	"gitea.dev/modules/log"
+	"gitea.dev/modules/routepolicy"
 	"gitea.dev/modules/setting"
 	api "gitea.dev/modules/structs"
 	"gitea.dev/modules/util"
@@ -325,6 +326,9 @@ func reqToken() func(ctx *context.APIContext) {
 func reqExploreSignIn() func(ctx *context.APIContext) {
 	return func(ctx *context.APIContext) {
 		if (setting.Service.RequireSignInViewStrict || setting.Service.Explore.RequireSigninView) && !ctx.IsSigned {
+			if common.AnonymousRoutePolicyDecision(ctx.Req) == routepolicy.DecisionAllow {
+				return
+			}
 			ctx.APIError(http.StatusUnauthorized, "you must be signed in to search for users")
 		}
 	}
@@ -921,12 +925,24 @@ func verifyAuthWithOptionsAPI(options *common.VerifyOptions) func(ctx *context.A
 			return
 		}
 
-		if options.SignInRequired && !ctx.IsSigned {
-			// Restrict API calls with error message.
-			ctx.JSON(http.StatusForbidden, map[string]string{
-				"message": "Only signed in user is allowed to call APIs.",
-			})
-			return
+		if !ctx.IsSigned {
+			switch common.AnonymousRoutePolicyDecision(ctx.Req) {
+			case routepolicy.DecisionRequireSignIn:
+				ctx.APIError(http.StatusForbidden, "Anonymous access to this route is not allowed by the route policy")
+				return
+			case routepolicy.DecisionAllow:
+				// An explicit policy allow opens this registered API category
+				// even under strict REQUIRE_SIGNIN_VIEW; repo permission checks
+				// (and per-route token requirements) still run afterwards.
+			default:
+				if options.SignInRequired {
+					// Restrict API calls with error message.
+					ctx.JSON(http.StatusForbidden, map[string]string{
+						"message": "Only signed in user is allowed to call APIs.",
+					})
+					return
+				}
+			}
 		}
 
 		if options.AdminRequired {

@@ -7,10 +7,12 @@ import (
 	"testing"
 
 	"gitea.dev/modules/glob"
+	"gitea.dev/modules/routepolicy"
 	"gitea.dev/modules/structs"
 	"gitea.dev/modules/test"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestLoadServices(t *testing.T) {
@@ -137,4 +139,31 @@ REQUIRE_SIGNIN_VIEW = expensive
 	loadServiceFrom(cfg)
 	assert.False(t, Service.RequireSignInViewStrict)
 	assert.True(t, Service.BlockAnonymousAccessExpensive)
+}
+
+func TestLoadServiceRoutePolicy(t *testing.T) {
+	defer test.MockVariableValue(&Service)()
+
+	// No policy configured: the compiled policy is empty and legacy behavior applies.
+	cfg, err := NewConfigProviderFromData(`
+[service]
+`)
+	require.NoError(t, err)
+	loadServiceFrom(cfg)
+	assert.True(t, Service.RequireSignInViewRoutePolicy.Empty())
+
+	// The INI-safe "|" separator and the newline form both compile into rules
+	// evaluated against registered route patterns.
+	cfg, err = NewConfigProviderFromData(`
+[service]
+REQUIRE_SIGNIN_VIEW_ROUTE_POLICY = GET,HEAD /{username}/{reponame} allow | GET /{username}/{reponame}/issues require-signin
+`)
+	require.NoError(t, err)
+	loadServiceFrom(cfg)
+	policy := Service.RequireSignInViewRoutePolicy
+	require.NotNil(t, policy)
+	require.Len(t, policy.Rules(), 2)
+	assert.Equal(t, routepolicy.DecisionAllow, policy.Decide("HEAD", "/{username}/{reponame}"))
+	assert.Equal(t, routepolicy.DecisionRequireSignIn, policy.Decide("GET", "/{username}/{reponame}/{type:issues}"))
+	assert.Equal(t, routepolicy.DecisionDefault, policy.Decide("POST", "/{username}/{reponame}"))
 }

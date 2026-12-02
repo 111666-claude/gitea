@@ -9,6 +9,7 @@ import (
 
 	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/reqctx"
+	"gitea.dev/modules/routepolicy"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/web/middleware"
 	"gitea.dev/modules/web/routing"
@@ -24,6 +25,16 @@ func BlockExpensive() func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 			ret := determineRequestPriority(reqctx.FromContext(req.Context()))
 			if !ret.SignedIn {
+				switch AnonymousRoutePolicyDecision(req) {
+				case routepolicy.DecisionAllow:
+					// An explicit allow rule is the admin's decision and wins
+					// over the built-in expensive route list.
+					next.ServeHTTP(w, req)
+					return
+				case routepolicy.DecisionRequireSignIn:
+					http.Redirect(w, req, middleware.RedirectLinkUserLogin(req), http.StatusSeeOther)
+					return
+				}
 				if ret.Expensive || ret.LongPolling {
 					http.Redirect(w, req, middleware.RedirectLinkUserLogin(req), http.StatusSeeOther)
 					return

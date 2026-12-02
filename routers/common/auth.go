@@ -57,6 +57,10 @@ type VerifyOptions struct {
 	SignOutRequired              bool
 	AdminRequired                bool
 	DisableCrossOriginProtection bool
+	// RoutePolicyAllowAnonymous lets an explicit route-policy "allow" rule
+	// override SignInRequired for view routes. Hard authentication gates
+	// (account settings, write actions) must not set it.
+	RoutePolicyAllowAnonymous bool
 }
 
 func CheckSignedInUser(doer *user_model.User, sess session.Store) (ret struct {
