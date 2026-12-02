@@ -54,11 +54,16 @@ func CountPackages(ctx context.Context, opts *packages_model.PackageSearchOption
 }
 
 func toConds(opts *packages_model.PackageSearchOptions) builder.Cond {
-	var cond builder.Cond = builder.Eq{
-		"package.is_internal": opts.IsInternal.Value(),
-		"package.owner_id":    opts.OwnerID,
-		"package.type":        packages_model.TypeNuGet,
-	}
+	// the internal flag lives on the version, so a package qualifies as long as it has
+	// at least one matching (public or staged) version. The correlated subquery keeps the
+	// outer query on the package table without duplicating rows through a join.
+	cond := builder.NewCond().And(builder.Expr(
+		"EXISTS (SELECT 1 FROM package_version WHERE package_version.package_id = package.id AND package_version.is_internal = ?)",
+		opts.IsInternal.Value(),
+	)).And(builder.Eq{
+		"package.owner_id": opts.OwnerID,
+		"package.type":     packages_model.TypeNuGet,
+	})
 	if opts.Name.Value != "" {
 		if opts.Name.ExactMatch {
 			cond = cond.And(builder.Eq{"package.lower_name": strings.ToLower(opts.Name.Value)})

@@ -86,6 +86,8 @@ func ServiceIndexV3(ctx *context.Context) {
 			{ID: root + "/package", Type: "PackageBaseAddress/3.0.0"},
 			{ID: root, Type: "PackagePublish/2.0.0"},
 			{ID: root + "/symbolpackage", Type: "SymbolPackagePublish/4.9.0"},
+			{ID: root + "/staging", Type: "PackageStaging/1.0.0"},
+			{ID: root + "/staging", Type: "PackageStagingPromotion/1.0.0"},
 		},
 	})
 }

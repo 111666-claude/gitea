@@ -28,10 +28,12 @@ func TestAccessTokenScope_Normalize(t *testing.T) {
 		{"no-token-scope,all", "all", nil},
 		{"write:misc,write:notification,read:package,write:notification,public-only", "public-only,write:misc,write:notification,read:package", nil},
 		{"all", "all", nil},
-		{"write:activitypub,write:admin,write:misc,write:notification,write:organization,write:package,write:issue,write:repository,write:user", "all", nil},
-		{"write:activitypub,write:admin,write:misc,write:notification,write:organization,write:package,write:issue,write:repository,write:user,public-only", "public-only,all", nil},
+		{"write:activitypub,write:admin,write:misc,write:notification,write:organization,write:package,write:package_stage,write:issue,write:repository,write:user", "all", nil},
+		{"write:activitypub,write:admin,write:misc,write:notification,write:organization,write:package,write:package_stage,write:issue,write:repository,write:user,public-only", "public-only,all", nil},
 		{"write:repository,write:commitstatus", "write:repository", nil},
 		{"read:repository,write:commitstatus", "read:repository,write:commitstatus", nil},
+		{"write:package_stage", "write:package_stage", nil},
+		{"write:package,write:package_stage", "write:package,write:package_stage", nil},
 	}
 
 	for _, scope := range GetAccessTokenCategories() {
@@ -64,7 +66,12 @@ func TestAccessTokenScope_HasScope(t *testing.T) {
 	tests := []scopeTestHasScope{
 		{"read:admin", "write:package", false, nil},
 		{"all", "write:package", true, nil},
+		{"all", "write:package_stage", true, nil},
 		{"write:package", "all", false, nil},
+		{"write:package", "write:package_stage", false, nil},
+		{"write:package_stage", "write:package", false, nil},
+		{"write:package_stage", "write:package_stage", true, nil},
+		{"read:package", "write:package_stage", false, nil},
 		{"public-only", "read:issue", false, nil},
 		{"no-token-scope", "all", false, nil},
 		{"no-token-scope", "no-token-scope", true, nil},

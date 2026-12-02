@@ -55,6 +55,7 @@ type PackageInfo struct {
 type PackageCreationInfo struct {
 	PackageInfo
 	SemverCompatible  bool
+	IsInternal        bool
 	Creator           *user_model.User
 	Metadata          any
 	PackageProperties map[string]string
@@ -124,7 +125,7 @@ func createPackageAndAddFile(ctx context.Context, pvci *PackageCreationInfo, pfc
 		return nil, nil, err
 	}
 
-	if created {
+	if created && !pvci.IsInternal {
 		pd, err := packages_model.GetPackageDescriptor(ctx, pv)
 		if err != nil {
 			return nil, nil, err
@@ -176,6 +177,7 @@ func createPackageAndVersion(ctx context.Context, pvci *PackageCreationInfo, all
 		CreatorID:    pvci.Creator.ID,
 		Version:      pvci.Version,
 		LowerVersion: strings.ToLower(pvci.Version),
+		IsInternal:   pvci.IsInternal,
 		MetadataJSON: string(metadataJSON),
 	}
 	if pv, err = packages_model.GetOrInsertVersion(ctx, pv); err != nil {

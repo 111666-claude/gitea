@@ -358,6 +358,13 @@ func CommonRoutes() *web.Router {
 				r.Get("/index.json", nuget.ServiceIndexV3)
 				r.Get("/$metadata", nuget.FeedCapabilityResource)
 			})
+			r.Group("/staging", func() {
+				r.Put("/", nuget.StageUploadPackage)
+				r.Get("/{id}/{version}", nuget.GetStagedPackage)
+				r.Get("/{id}/{version}/{filename}", nuget.DownloadStagedPackageFile)
+				r.Delete("/{id}/{version}", nuget.DeleteStagedPackage)
+				r.Post("/{id}/{version}/promote", nuget.PromoteStagedPackage)
+			}, nuget.ReqStagingAccess)
 			r.Group("", func() {
 				r.Get("/query", nuget.SearchServiceV3)
 				r.Group("/registration/{id}", func() {
