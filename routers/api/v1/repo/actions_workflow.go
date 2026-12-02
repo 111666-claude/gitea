@@ -324,6 +324,61 @@ func ActionsDispatchWorkflow(ctx *context.APIContext) {
 	})
 }
 
+func ActionsPreflightWorkflow(ctx *context.APIContext) {
+	// swagger:operation GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}/preflight repository ActionsPreflightWorkflow
+	// ---
+	// summary: Preflight a workflow and its reusable workflow call graph
+	// description: |
+	//   Resolves the workflow file at the given commit SHA and recursively resolves every
+	//   reusable `uses:` reference, returning the call graph with file, line, call chain and
+	//   a bounded list of diagnostics (invalid references, input/secret/output mismatches,
+	//   cycles and depth limits). This is a read-only analysis: it never creates a run, job or
+	//   commit status. Callers need write permission to the repository; cross-repository
+	//   references are read with the same permission rules as a workflow run. Results for a
+	//   fixed SHA are stable because every reference is pinned to the commit it resolves to.
+	// produces:
+	// - application/json
+	// parameters:
+	// - name: owner
+	//   in: path
+	//   description: owner of the repo
+	//   type: string
+	//   required: true
+	// - name: repo
+	//   in: path
+	//   description: name of the repo
+	//   type: string
+	//   required: true
+	// - name: workflow_id
+	//   in: path
+	//   description: id of the workflow file, i.e. its file name within a configured workflow directory (e.g. `ci.yml`), matching the workflow list API
+	//   type: string
+	//   required: true
+	// - name: sha
+	//   in: query
+	//   description: commit SHA the workflow is analyzed at (a short SHA or any revision resolvable to a commit is accepted and pinned to the full SHA)
+	//   type: string
+	//   required: true
+	// responses:
+	//   "200":
+	//     "$ref": "#/responses/ActionWorkflowPreflight"
+	//   default:
+	//     "$ref": "#/responses/error"
+
+	report, err := actions_service.PreflightWorkflow(
+		ctx,
+		ctx.Repo.Repository,
+		ctx.Repo.GitRepo,
+		ctx.PathParam("workflow_id"),
+		ctx.FormString("sha"),
+	)
+	if err != nil {
+		ctx.APIErrorAuto(err)
+		return
+	}
+	ctx.JSON(http.StatusOK, report)
+}
+
 func ActionsEnableWorkflow(ctx *context.APIContext) {
 	// swagger:operation PUT /repos/{owner}/{repo}/actions/workflows/{workflow_id}/enable repository ActionsEnableWorkflow
 	// ---

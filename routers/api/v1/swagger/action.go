@@ -40,6 +40,13 @@ type swaggerResponseActionWorkflowList struct {
 	Body api.ActionWorkflowResponse `json:"body"`
 }
 
+// ActionWorkflowPreflight
+// swagger:response ActionWorkflowPreflight
+type swaggerResponseActionWorkflowPreflight struct {
+	// in:body
+	Body api.ActionWorkflowPreflight `json:"body"`
+}
+
 // RunDetails
 // swagger:response RunDetails
 type swaggerResponseRunDetails struct {

@@ -7523,6 +7523,57 @@
         }
       }
     },
+    "/repos/{owner}/{repo}/actions/workflows/{workflow_id}/preflight": {
+      "get": {
+        "description": "Resolves the workflow file at the given commit SHA and recursively resolves every\nreusable `uses:` reference, returning the call graph with file, line, call chain and\na bounded list of diagnostics (invalid references, input/secret/output mismatches,\ncycles and depth limits). This is a read-only analysis: it never creates a run, job or\ncommit status. Callers need write permission to the repository; cross-repository\nreferences are read with the same permission rules as a workflow run. Results for a\nfixed SHA are stable because every reference is pinned to the commit it resolves to.\n",
+        "produces": [
+          "application/json"
+        ],
+        "tags": [
+          "repository"
+        ],
+        "summary": "Preflight a workflow and its reusable workflow call graph",
+        "operationId": "ActionsPreflightWorkflow",
+        "parameters": [
+          {
+            "type": "string",
+            "description": "owner of the repo",
+            "name": "owner",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "name of the repo",
+            "name": "repo",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "id of the workflow file, i.e. its file name within a configured workflow directory (e.g. `ci.yml`), matching the workflow list API",
+            "name": "workflow_id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "description": "commit SHA the workflow is analyzed at (a short SHA or any revision resolvable to a commit is accepted and pinned to the full SHA)",
+            "name": "sha",
+            "in": "query",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/ActionWorkflowPreflight"
+          },
+          "default": {
+            "$ref": "#/responses/error"
+          }
+        }
+      }
+    },
     "/repos/{owner}/{repo}/actions/workflows/{workflow_id}/runs": {
       "get": {
         "produces": [
@@ -24996,6 +25047,87 @@
       },
       "x-go-package": "gitea.dev/modules/structs"
     },
+    "ActionWorkflowCallContract": {
+      "type": "object",
+      "title": "ActionWorkflowCallContract summarizes the on.workflow_call declaration of a node.",
+      "properties": {
+        "inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ActionWorkflowCallInput"
+          },
+          "x-go-name": "Inputs"
+        },
+        "outputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ActionWorkflowCallOutput"
+          },
+          "x-go-name": "Outputs"
+        },
+        "secrets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ActionWorkflowCallSecret"
+          },
+          "x-go-name": "Secrets"
+        }
+      },
+      "x-go-package": "gitea.dev/modules/structs"
+    },
+    "ActionWorkflowCallInput": {
+      "type": "object",
+      "title": "ActionWorkflowCallInput describes one declared workflow_call input.",
+      "properties": {
+        "default": {
+          "type": "string",
+          "x-go-name": "Default"
+        },
+        "name": {
+          "type": "string",
+          "x-go-name": "Name"
+        },
+        "required": {
+          "type": "boolean",
+          "x-go-name": "Required"
+        },
+        "type": {
+          "type": "string",
+          "x-go-name": "Type"
+        }
+      },
+      "x-go-package": "gitea.dev/modules/structs"
+    },
+    "ActionWorkflowCallOutput": {
+      "type": "object",
+      "title": "ActionWorkflowCallOutput describes one declared workflow_call output.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "x-go-name": "Name"
+        },
+        "value": {
+          "type": "string",
+          "x-go-name": "Value"
+        }
+      },
+      "x-go-package": "gitea.dev/modules/structs"
+    },
+    "ActionWorkflowCallSecret": {
+      "type": "object",
+      "title": "ActionWorkflowCallSecret describes one declared workflow_call secret.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "x-go-name": "Name"
+        },
+        "required": {
+          "type": "boolean",
+          "x-go-name": "Required"
+        }
+      },
+      "x-go-package": "gitea.dev/modules/structs"
+    },
     "ActionWorkflowJob": {
       "description": "ActionWorkflowJob represents a WorkflowJob",
       "type": "object",
@@ -25103,6 +25235,302 @@
           "type": "integer",
           "format": "int64",
           "x-go-name": "TotalCount"
+        }
+      },
+      "x-go-package": "gitea.dev/modules/structs"
+    },
+    "ActionWorkflowPreflight": {
+      "description": "ActionWorkflowPreflight is the read-only result of resolving a workflow's reusable\nworkflow call graph at one pinned commit. It never creates runs, jobs or status checks.",
+      "type": "object",
+      "properties": {
+        "counts": {
+          "$ref": "#/definitions/ActionWorkflowPreflightCounts"
+        },
+        "diagnostics": {
+          "description": "Diagnostics is the bounded list of findings, each with its call chain.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ActionWorkflowPreflightDiagnostic"
+          },
+          "x-go-name": "Diagnostics"
+        },
+        "edges": {
+          "description": "Edges are the reusable `uses:` calls between nodes.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ActionWorkflowPreflightEdge"
+          },
+          "x-go-name": "Edges"
+        },
+        "limits": {
+          "$ref": "#/definitions/ActionWorkflowPreflightLimits"
+        },
+        "nodes": {
+          "description": "Nodes are the workflow files reachable from the entry workflow.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ActionWorkflowPreflightNode"
+          },
+          "x-go-name": "Nodes"
+        },
+        "sha": {
+          "description": "SHA is the resolved full commit SHA the entry workflow was read from.",
+          "type": "string",
+          "x-go-name": "SHA"
+        },
+        "status": {
+          "description": "Status is \"ok\" when no error-severity diagnostics were found, otherwise \"invalid\".",
+          "type": "string",
+          "x-go-name": "Status"
+        },
+        "truncated": {
+          "description": "Truncated is true when a bounded graph or diagnostic limit was reached.",
+          "type": "boolean",
+          "x-go-name": "Truncated"
+        },
+        "workflow": {
+          "description": "Workflow is the repository-relative path of the entry workflow.",
+          "type": "string",
+          "x-go-name": "Workflow"
+        }
+      },
+      "x-go-package": "gitea.dev/modules/structs"
+    },
+    "ActionWorkflowPreflightCounts": {
+      "type": "object",
+      "title": "ActionWorkflowPreflightCounts holds report totals.",
+      "properties": {
+        "diagnostics": {
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "Diagnostics"
+        },
+        "edges": {
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "Edges"
+        },
+        "errors": {
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "Errors"
+        },
+        "nodes": {
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "Nodes"
+        },
+        "warnings": {
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "Warnings"
+        }
+      },
+      "x-go-package": "gitea.dev/modules/structs"
+    },
+    "ActionWorkflowPreflightDiagnostic": {
+      "type": "object",
+      "title": "ActionWorkflowPreflightDiagnostic is one bounded preflight finding.",
+      "properties": {
+        "chain": {
+          "description": "Chain is the ordered call chain from the entry workflow to the finding's call site.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ActionWorkflowPreflightFrame"
+          },
+          "x-go-name": "Chain"
+        },
+        "code": {
+          "description": "Code is the stable machine-readable finding code.",
+          "type": "string",
+          "x-go-name": "Code"
+        },
+        "column": {
+          "description": "Column is the 1-based column the finding points at, 0 when unknown.",
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "Column"
+        },
+        "file": {
+          "description": "File is the repository-relative path of the file the finding points at.",
+          "type": "string",
+          "x-go-name": "File"
+        },
+        "job_id": {
+          "description": "JobID is the workflow job associated with the finding, when applicable.",
+          "type": "string",
+          "x-go-name": "JobID"
+        },
+        "line": {
+          "description": "Line is the 1-based line the finding points at, 0 when unknown.",
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "Line"
+        },
+        "message": {
+          "description": "Message is the human-readable finding, matching the corresponding run-time error where possible.",
+          "type": "string",
+          "x-go-name": "Message"
+        },
+        "severity": {
+          "description": "Severity is \"error\" or \"warning\".",
+          "type": "string",
+          "x-go-name": "Severity"
+        }
+      },
+      "x-go-package": "gitea.dev/modules/structs"
+    },
+    "ActionWorkflowPreflightEdge": {
+      "type": "object",
+      "title": "ActionWorkflowPreflightEdge is one reusable `uses:` call site.",
+      "properties": {
+        "column": {
+          "description": "Column is the 1-based column of the `uses:` key.",
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "Column"
+        },
+        "file": {
+          "description": "File is the caller file path (same as the From node path, provided for convenience).",
+          "type": "string",
+          "x-go-name": "File"
+        },
+        "from": {
+          "description": "From is the node ID of the file containing the call.",
+          "type": "string",
+          "x-go-name": "From"
+        },
+        "id": {
+          "description": "ID is the stable edge key \"\u003cfromNodeID\u003e#\u003cjobID\u003e\".",
+          "type": "string",
+          "x-go-name": "ID"
+        },
+        "job_id": {
+          "description": "JobID is the caller job identifier.",
+          "type": "string",
+          "x-go-name": "JobID"
+        },
+        "line": {
+          "description": "Line is the 1-based line of the `uses:` key.",
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "Line"
+        },
+        "resolved_sha": {
+          "description": "ResolvedSHA is the pinned commit SHA of the resolved callee, when available.",
+          "type": "string",
+          "x-go-name": "ResolvedSHA"
+        },
+        "to": {
+          "description": "To is the node ID of the resolved callee, empty when the reference could not be resolved.",
+          "type": "string",
+          "x-go-name": "To"
+        },
+        "uses": {
+          "description": "Uses is the raw `uses:` value as written.",
+          "type": "string",
+          "x-go-name": "Uses"
+        }
+      },
+      "x-go-package": "gitea.dev/modules/structs"
+    },
+    "ActionWorkflowPreflightFrame": {
+      "type": "object",
+      "title": "ActionWorkflowPreflightFrame is one frame of a diagnostic's call chain.",
+      "properties": {
+        "commit_sha": {
+          "type": "string",
+          "x-go-name": "CommitSHA"
+        },
+        "job_id": {
+          "type": "string",
+          "x-go-name": "JobID"
+        },
+        "line": {
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "Line"
+        },
+        "owner": {
+          "type": "string",
+          "x-go-name": "Owner"
+        },
+        "path": {
+          "type": "string",
+          "x-go-name": "Path"
+        },
+        "repo": {
+          "type": "string",
+          "x-go-name": "Repo"
+        },
+        "uses": {
+          "type": "string",
+          "x-go-name": "Uses"
+        }
+      },
+      "x-go-package": "gitea.dev/modules/structs"
+    },
+    "ActionWorkflowPreflightLimits": {
+      "type": "object",
+      "title": "ActionWorkflowPreflightLimits are the safety bounds of the preflight walk.",
+      "properties": {
+        "max_depth": {
+          "description": "MaxDepth is the maximum number of workflow files in one call chain, including the entry.",
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "MaxDepth"
+        },
+        "max_diagnostics": {
+          "description": "MaxDiagnostics is the maximum number of diagnostics returned.",
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "MaxDiagnostics"
+        },
+        "max_nodes": {
+          "description": "MaxNodes is the maximum number of distinct workflow files resolved.",
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "MaxNodes"
+        }
+      },
+      "x-go-package": "gitea.dev/modules/structs"
+    },
+    "ActionWorkflowPreflightNode": {
+      "type": "object",
+      "title": "ActionWorkflowPreflightNode is one workflow file in the resolved call graph.",
+      "properties": {
+        "commit_sha": {
+          "description": "CommitSHA is the pinned commit the file content was read from.",
+          "type": "string",
+          "x-go-name": "CommitSHA"
+        },
+        "id": {
+          "description": "ID is the stable node key: \"\u003crepoID\u003e@\u003ccommitSHA\u003e:\u003cpath\u003e\".",
+          "type": "string",
+          "x-go-name": "ID"
+        },
+        "is_root": {
+          "description": "IsRoot marks the workflow requested by the API caller.",
+          "type": "boolean",
+          "x-go-name": "IsRoot"
+        },
+        "owner": {
+          "description": "Owner is the repository owner (user or organization).",
+          "type": "string",
+          "x-go-name": "Owner"
+        },
+        "path": {
+          "description": "Path is the repository-relative workflow file path.",
+          "type": "string",
+          "x-go-name": "Path"
+        },
+        "repo": {
+          "description": "Repo is the repository name.",
+          "type": "string",
+          "x-go-name": "Repo"
+        },
+        "workflow_call": {
+          "$ref": "#/definitions/ActionWorkflowCallContract"
         }
       },
       "x-go-package": "gitea.dev/modules/structs"
@@ -34618,6 +35046,12 @@
       "description": "ActionWorkflowList",
       "schema": {
         "$ref": "#/definitions/ActionWorkflowResponse"
+      }
+    },
+    "ActionWorkflowPreflight": {
+      "description": "ActionWorkflowPreflight",
+      "schema": {
+        "$ref": "#/definitions/ActionWorkflowPreflight"
       }
     },
     "ActivityFeedsList": {

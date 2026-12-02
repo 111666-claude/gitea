@@ -85,6 +85,147 @@ type ActionWorkflowResponse struct {
 	TotalCount int64             `json:"total_count"`
 }
 
+// ActionWorkflowPreflight is the read-only result of resolving a workflow's reusable
+// workflow call graph at one pinned commit. It never creates runs, jobs or status checks.
+// swagger:model
+type ActionWorkflowPreflight struct {
+	// SHA is the resolved full commit SHA the entry workflow was read from.
+	SHA string `json:"sha"`
+	// Workflow is the repository-relative path of the entry workflow.
+	Workflow string `json:"workflow"`
+	// Status is "ok" when no error-severity diagnostics were found, otherwise "invalid".
+	Status string `json:"status"`
+	// Truncated is true when a bounded graph or diagnostic limit was reached.
+	Truncated bool `json:"truncated"`
+	// Counts summarizes the report.
+	Counts ActionWorkflowPreflightCounts `json:"counts"`
+	// Limits are the bounds applied while resolving the graph.
+	Limits ActionWorkflowPreflightLimits `json:"limits"`
+	// Nodes are the workflow files reachable from the entry workflow.
+	Nodes []*ActionWorkflowPreflightNode `json:"nodes"`
+	// Edges are the reusable `uses:` calls between nodes.
+	Edges []*ActionWorkflowPreflightEdge `json:"edges"`
+	// Diagnostics is the bounded list of findings, each with its call chain.
+	Diagnostics []*ActionWorkflowPreflightDiagnostic `json:"diagnostics"`
+}
+
+// ActionWorkflowPreflightCounts holds report totals.
+type ActionWorkflowPreflightCounts struct {
+	Nodes       int `json:"nodes"`
+	Edges       int `json:"edges"`
+	Diagnostics int `json:"diagnostics"`
+	Errors      int `json:"errors"`
+	Warnings    int `json:"warnings"`
+}
+
+// ActionWorkflowPreflightLimits are the safety bounds of the preflight walk.
+type ActionWorkflowPreflightLimits struct {
+	// MaxDepth is the maximum number of workflow files in one call chain, including the entry.
+	MaxDepth int `json:"max_depth"`
+	// MaxNodes is the maximum number of distinct workflow files resolved.
+	MaxNodes int `json:"max_nodes"`
+	// MaxDiagnostics is the maximum number of diagnostics returned.
+	MaxDiagnostics int `json:"max_diagnostics"`
+}
+
+// ActionWorkflowPreflightNode is one workflow file in the resolved call graph.
+type ActionWorkflowPreflightNode struct {
+	// ID is the stable node key: "<repoID>@<commitSHA>:<path>".
+	ID string `json:"id"`
+	// Owner is the repository owner (user or organization).
+	Owner string `json:"owner"`
+	// Repo is the repository name.
+	Repo string `json:"repo"`
+	// Path is the repository-relative workflow file path.
+	Path string `json:"path"`
+	// CommitSHA is the pinned commit the file content was read from.
+	CommitSHA string `json:"commit_sha"`
+	// IsRoot marks the workflow requested by the API caller.
+	IsRoot bool `json:"is_root"`
+	// WorkflowCall is the reusable contract declared by this file, when it declares workflow_call.
+	WorkflowCall *ActionWorkflowCallContract `json:"workflow_call,omitempty"`
+}
+
+// ActionWorkflowCallContract summarizes the on.workflow_call declaration of a node.
+type ActionWorkflowCallContract struct {
+	Inputs  []ActionWorkflowCallInput  `json:"inputs"`
+	Secrets []ActionWorkflowCallSecret `json:"secrets"`
+	Outputs []ActionWorkflowCallOutput `json:"outputs"`
+}
+
+// ActionWorkflowCallInput describes one declared workflow_call input.
+type ActionWorkflowCallInput struct {
+	Name     string `json:"name"`
+	Type     string `json:"type"`
+	Required bool   `json:"required"`
+	Default  string `json:"default,omitempty"`
+}
+
+// ActionWorkflowCallSecret describes one declared workflow_call secret.
+type ActionWorkflowCallSecret struct {
+	Name     string `json:"name"`
+	Required bool   `json:"required"`
+}
+
+// ActionWorkflowCallOutput describes one declared workflow_call output.
+type ActionWorkflowCallOutput struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// ActionWorkflowPreflightEdge is one reusable `uses:` call site.
+type ActionWorkflowPreflightEdge struct {
+	// ID is the stable edge key "<fromNodeID>#<jobID>".
+	ID string `json:"id"`
+	// From is the node ID of the file containing the call.
+	From string `json:"from"`
+	// To is the node ID of the resolved callee, empty when the reference could not be resolved.
+	To string `json:"to,omitempty"`
+	// JobID is the caller job identifier.
+	JobID string `json:"job_id"`
+	// File is the caller file path (same as the From node path, provided for convenience).
+	File string `json:"file"`
+	// Line is the 1-based line of the `uses:` key.
+	Line int `json:"line"`
+	// Column is the 1-based column of the `uses:` key.
+	Column int `json:"column,omitempty"`
+	// Uses is the raw `uses:` value as written.
+	Uses string `json:"uses"`
+	// ResolvedSHA is the pinned commit SHA of the resolved callee, when available.
+	ResolvedSHA string `json:"resolved_sha,omitempty"`
+}
+
+// ActionWorkflowPreflightDiagnostic is one bounded preflight finding.
+type ActionWorkflowPreflightDiagnostic struct {
+	// Code is the stable machine-readable finding code.
+	Code string `json:"code"`
+	// Severity is "error" or "warning".
+	Severity string `json:"severity"`
+	// Message is the human-readable finding, matching the corresponding run-time error where possible.
+	Message string `json:"message"`
+	// File is the repository-relative path of the file the finding points at.
+	File string `json:"file,omitempty"`
+	// Line is the 1-based line the finding points at, 0 when unknown.
+	Line int `json:"line,omitempty"`
+	// Column is the 1-based column the finding points at, 0 when unknown.
+	Column int `json:"column,omitempty"`
+	// JobID is the workflow job associated with the finding, when applicable.
+	JobID string `json:"job_id,omitempty"`
+	// Chain is the ordered call chain from the entry workflow to the finding's call site.
+	Chain []*ActionWorkflowPreflightFrame `json:"chain,omitempty"`
+}
+
+// ActionWorkflowPreflightFrame is one frame of a diagnostic's call chain.
+type ActionWorkflowPreflightFrame struct {
+	Owner     string `json:"owner,omitempty"`
+	Repo      string `json:"repo,omitempty"`
+	Path      string `json:"path"`
+	CommitSHA string `json:"commit_sha,omitempty"`
+	JobID     string `json:"job_id,omitempty"`
+	Line      int    `json:"line,omitempty"`
+	Uses      string `json:"uses,omitempty"`
+}
+
 // ActionArtifact represents a ActionArtifact
 type ActionArtifact struct {
 	ID                 int64              `json:"id"`
