@@ -58,6 +58,64 @@
 			</div>
 		</div>
 		{{end}}
+
+		<h4 class="ui top attached header">
+			{{ctx.Locale.Tr "settings.watch_default.title"}}
+		</h4>
+		<div class="ui attached segment">
+			<p class="tw-mt-0 tw-text-small-2 text light-2">{{ctx.Locale.Tr "settings.watch_default.desc"}}</p>
+			<div class="ui list flex-items-block">
+				<div class="item">
+					<form class="ui form tw-w-full" action="{{AppSubUrl}}/user/settings/notifications/watch-default" method="post">
+						<div class="field">
+							<label>{{ctx.Locale.Tr "settings.watch_default.personal"}}</label>
+							<div class="ui selection dropdown">
+								<input name="mode" type="hidden" value="{{.DefaultWatchMode}}">
+								{{svg "octicon-triangle-down" 14 "dropdown icon"}}
+								<div class="text"></div>
+								<div class="menu">
+									<div data-value="inherit" class="{{if eq .DefaultWatchMode "inherit"}}active selected {{end}}item">{{ctx.Locale.Tr "settings.watch_default.mode.inherit"}}</div>
+									<div data-value="all" class="{{if eq .DefaultWatchMode "all"}}active selected {{end}}item">{{ctx.Locale.Tr "settings.watch_default.mode.all"}}</div>
+									<div data-value="participate" class="{{if eq .DefaultWatchMode "participate"}}active selected {{end}}item">{{ctx.Locale.Tr "settings.watch_default.mode.participate"}}</div>
+									<div data-value="ignore" class="{{if eq .DefaultWatchMode "ignore"}}active selected {{end}}item">{{ctx.Locale.Tr "settings.watch_default.mode.ignore"}}</div>
+								</div>
+							</div>
+						</div>
+						<div class="field">
+							<button type="submit" class="ui primary button">{{ctx.Locale.Tr "settings.email_notifications.submit"}}</button>
+						</div>
+					</form>
+				</div>
+			</div>
+
+			{{if .OrgWatchDefaults}}
+			<h5 class="ui header tw-mt-4">{{ctx.Locale.Tr "settings.watch_default.organization_overrides"}}</h5>
+			<p class="tw-text-small-2 text light-2">{{ctx.Locale.Tr "settings.watch_default.organization_overrides.desc"}}</p>
+			<div class="ui divided list">
+				{{range .OrgWatchDefaults}}
+				<div class="item tw-py-2">
+					<form class="ui form tw-flex tw-items-center tw-gap-3" action="{{AppSubUrl}}/user/settings/notifications/org-watch-default" method="post">
+						<input type="hidden" name="org_id" value="{{.Org.ID}}">
+						{{ctx.AvatarUtils.Avatar .Org 24}}
+						<span class="tw-flex-1">{{.Org.Name}}</span>
+						<div class="ui selection dropdown">
+							<input name="mode" type="hidden" value="{{.WatchMode}}">
+							{{svg "octicon-triangle-down" 14 "dropdown icon"}}
+							<div class="text"></div>
+							<div class="menu">
+								<div data-value="inherit" class="{{if eq .WatchMode "inherit"}}active selected {{end}}item">{{ctx.Locale.Tr "settings.watch_default.mode.inherit_org"}}</div>
+								<div data-value="all" class="{{if eq .WatchMode "all"}}active selected {{end}}item">{{ctx.Locale.Tr "settings.watch_default.mode.all"}}</div>
+								<div data-value="participate" class="{{if eq .WatchMode "participate"}}active selected {{end}}item">{{ctx.Locale.Tr "settings.watch_default.mode.participate"}}</div>
+								<div data-value="ignore" class="{{if eq .WatchMode "ignore"}}active selected {{end}}item">{{ctx.Locale.Tr "settings.watch_default.mode.ignore"}}</div>
+							</div>
+						</div>
+						<button type="submit" class="ui primary button">{{ctx.Locale.Tr "settings.email_notifications.submit"}}</button>
+					</form>
+				</div>
+				{{end}}
+			</div>
+			{{end}}
+		</div>
 	</div>
 
 {{template "user/settings/layout_footer" .}}

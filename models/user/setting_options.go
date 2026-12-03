@@ -24,4 +24,10 @@ const (
 	SettingEmailNotificationGiteaActionsDisabled    = "disabled"
 
 	SettingsKeyActionsConfig = "actions.config"
+
+	// SettingsKeyDefaultWatchMode is the user's personal default watch mode for repositories they newly gain access to.
+	// Empty means the instance-wide AUTO_WATCH_NEW_REPOS behavior is kept.
+	SettingsKeyDefaultWatchMode = "watch.default_mode"
+	// SettingsKeyDefaultWatchModeOrgPrefix stores per-organization overrides, key suffix is the org ID.
+	SettingsKeyDefaultWatchModeOrgPrefix = "watch.default_mode_org_"
 )

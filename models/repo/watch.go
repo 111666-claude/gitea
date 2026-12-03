@@ -187,21 +187,26 @@ type WatchOptions struct {
 
 // WatchRepoWithOptions starts watching the repository and subscribes to the given events
 func WatchRepoWithOptions(ctx context.Context, doer *user_model.User, repo *Repository, opts WatchOptions) error {
+	watch, err := GetWatch(ctx, doer.ID, repo.ID)
+	if err != nil {
+		return err
+	}
+	return ApplyWatchOptions(ctx, watch, opts)
+}
+
+// ApplyWatchOptions applies the mode and event options to an existing watch record
+func ApplyWatchOptions(ctx context.Context, watch *Watch, opts WatchOptions) error {
 	return db.WithTx(ctx, func(ctx context.Context) error {
-		watch, err := GetWatch(ctx, doer.ID, repo.ID)
-		if err != nil {
-			return err
-		}
-		err = watchRepoByMode(ctx, watch, opts.Mode)
-		if err != nil {
+		if err := watchRepoByMode(ctx, watch, opts.Mode); err != nil {
 			return err
 		}
 		if opts.Mode == WatchModeNormal || opts.Mode == WatchModeCustom {
-			_, err = db.GetEngine(ctx).Where("user_id=? AND repo_id=?", doer.ID, repo.ID).
+			_, err := db.GetEngine(ctx).Where("user_id=? AND repo_id=?", watch.UserID, watch.RepoID).
 				Cols("include_pull_requests", "include_issues", "include_releases").
 				Update(&Watch{IncludePullRequests: opts.WatchPullRequests, IncludeIssues: opts.WatchIssues, IncludeReleases: opts.WatchReleases})
+			return err
 		}
-		return err
+		return nil
 	})
 }
 

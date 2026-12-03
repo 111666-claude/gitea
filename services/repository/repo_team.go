@@ -14,7 +14,6 @@ import (
 	"gitea.dev/models/organization"
 	access_model "gitea.dev/models/perm/access"
 	repo_model "gitea.dev/models/repo"
-	"gitea.dev/modules/setting"
 	"gitea.dev/services/audit"
 )
 
@@ -52,15 +51,13 @@ func addRepositoryToTeam(ctx context.Context, t *organization.Team, repo *repo_m
 		return fmt.Errorf("recalculateAccesses: %w", err)
 	}
 
-	// Make all team members watch this repo if enabled in global settings
-	if setting.Service.AutoWatchNewRepos {
-		if err = t.LoadMembers(ctx); err != nil {
-			return fmt.Errorf("getMembers: %w", err)
-		}
-		for _, u := range t.Members {
-			if err = repo_model.WatchRepoAuto(ctx, u, repo, true); err != nil {
-				return fmt.Errorf("watchRepo: %w", err)
-			}
+	// Apply each member's default watch mode (or the instance auto-watch default)
+	if err = t.LoadMembers(ctx); err != nil {
+		return fmt.Errorf("getMembers: %w", err)
+	}
+	for _, u := range t.Members {
+		if err = ApplyDefaultWatch(ctx, u, repo); err != nil {
+			return fmt.Errorf("ApplyDefaultWatch: %w", err)
 		}
 	}
 

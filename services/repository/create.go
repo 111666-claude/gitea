@@ -412,10 +412,8 @@ func createRepositoryInDB(ctx context.Context, doer, u *user_model.User, repo *r
 		return fmt.Errorf("RecalculateAccesses: %w", err)
 	}
 
-	if setting.Service.AutoWatchNewRepos {
-		if err = repo_model.WatchRepoAuto(ctx, doer, repo, true); err != nil {
-			return fmt.Errorf("WatchRepo: %w", err)
-		}
+	if err = ApplyDefaultWatch(ctx, doer, repo); err != nil {
+		return fmt.Errorf("ApplyDefaultWatch: %w", err)
 	}
 
 	if err = webhook.CopyDefaultWebhooksToRepo(ctx, repo.ID); err != nil {

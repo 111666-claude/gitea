@@ -304,3 +304,16 @@ type BlockUserForm struct {
 	Blockee string `binding:"Required"`
 	Note    string
 }
+
+// DefaultWatchModeForm sets the personal default watch mode for newly accessible repositories
+type DefaultWatchModeForm struct {
+	middleware.FormDefaultValidator
+	Mode string `form:"mode" binding:"Required;In(inherit,all,participate,ignore)"`
+}
+
+// OrgDefaultWatchModeForm sets or removes the per-organization override of the watch default
+type OrgDefaultWatchModeForm struct {
+	middleware.FormDefaultValidator
+	OrgID int64  `form:"org_id" binding:"Required"`
+	Mode  string `form:"mode" binding:"Required;In(inherit,all,participate,ignore)"`
+}

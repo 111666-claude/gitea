@@ -17,9 +17,6 @@ import (
 	access_model "gitea.dev/models/perm/access"
 	repo_model "gitea.dev/models/repo"
 	user_model "gitea.dev/models/user"
-	"gitea.dev/modules/graceful"
-	"gitea.dev/modules/log"
-	"gitea.dev/modules/setting"
 	"gitea.dev/modules/util"
 	"gitea.dev/services/audit"
 	repo_service "gitea.dev/services/repository"
@@ -269,24 +266,17 @@ func AddTeamMember(ctx context.Context, team *organization.Team, user *user_mode
 
 	recordTeamMemberAudit(ctx, audit_model.OrganizationTeamMemberAdd, team, user)
 
-	// this behaviour may spend much time so run it in a goroutine
-	// FIXME: Update watch repos batchly
-	if setting.Service.AutoWatchNewRepos {
-		// Get team and its repositories.
-		repos, err := repo_model.GetTeamRepositories(ctx, &repo_model.SearchTeamRepoOptions{
-			TeamID: team.ID,
-		})
-		if err != nil {
-			log.Error("GetTeamRepositories failed: %v", err)
+	// Apply the user's default watch mode to every repository this team can see
+	repos, err := repo_model.GetTeamRepositories(ctx, &repo_model.SearchTeamRepoOptions{
+		TeamID: team.ID,
+	})
+	if err != nil {
+		return fmt.Errorf("GetTeamRepositories: %w", err)
+	}
+	for _, repo := range repos {
+		if err = repo_service.ApplyDefaultWatch(ctx, user, repo); err != nil {
+			return fmt.Errorf("ApplyDefaultWatch: %w", err)
 		}
-
-		go func(repos []*repo_model.Repository) {
-			for _, repo := range repos {
-				if err = repo_model.WatchRepoAuto(graceful.GetManager().ShutdownContext(), user, repo, true); err != nil {
-					log.Error("watch repo failed: %v", err)
-				}
-			}
-		}(repos)
 	}
 
 	return nil

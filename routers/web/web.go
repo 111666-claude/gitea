@@ -638,6 +638,8 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 			m.Get("", user_setting.Notifications)
 			m.Post("/email", user_setting.NotificationsEmailPost)
 			m.Post("/actions", user_setting.NotificationsActionsEmailPost)
+			m.Post("/watch-default", web.Bind[*forms.DefaultWatchModeForm](), user_setting.NotificationsWatchDefaultPost)
+			m.Post("/org-watch-default", web.Bind[*forms.OrgDefaultWatchModeForm](), user_setting.NotificationsOrgWatchDefaultPost)
 		})
 		m.Group("/security", func() {
 			m.Get("", security.Security)
