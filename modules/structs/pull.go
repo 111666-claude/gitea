@@ -9,6 +9,26 @@ import (
 	"gitea.dev/modules/optional"
 )
 
+// MergeCheckStatus represents the stored result of a pull request's merge check
+//
+// swagger:enum MergeCheckStatus
+type MergeCheckStatus string
+
+const (
+	// MergeCheckStatusMerged the pull request has been merged
+	MergeCheckStatusMerged MergeCheckStatus = "merged"
+	// MergeCheckStatusChecking the merge check has not finished yet
+	MergeCheckStatusChecking MergeCheckStatus = "checking"
+	// MergeCheckStatusConflict merging into the base branch produces conflicts
+	MergeCheckStatusConflict MergeCheckStatus = "conflict"
+	// MergeCheckStatusError the merge check failed or the branches share no history
+	MergeCheckStatusError MergeCheckStatus = "error"
+	// MergeCheckStatusEmpty there is nothing to merge
+	MergeCheckStatusEmpty MergeCheckStatus = "empty"
+	// MergeCheckStatusNoConflict the merge check found no conflict
+	MergeCheckStatusNoConflict MergeCheckStatus = "no_conflict"
+)
+
 // PullRequest represents a pull request
 type PullRequest struct {
 	// The unique identifier of the pull request
@@ -63,6 +83,8 @@ type PullRequest struct {
 
 	// Whether the pull request can be merged
 	Mergeable bool `json:"mergeable"`
+	// The stored result of the merge check, it can lag behind the latest push until the check finishes
+	MergeCheckStatus MergeCheckStatus `json:"merge_check_status"`
 	// The scheduled auto merge, null if the pull request is not scheduled to auto merge
 	AutoMerge *PullRequestAutoMerge `json:"auto_merge"`
 	// Whether the pull request has been merged

@@ -21,6 +21,7 @@ import (
 	"gitea.dev/modules/git"
 	"gitea.dev/modules/log"
 	"gitea.dev/modules/setting"
+	"gitea.dev/modules/structs"
 	"gitea.dev/modules/timeutil"
 	"gitea.dev/modules/util"
 
@@ -471,6 +472,28 @@ func (pr *PullRequest) IsUnrelated() bool {
 // IsAncestor returns true if the Head Commit of this PR is an ancestor of the Base Commit
 func (pr *PullRequest) IsAncestor() bool {
 	return pr.Status == PullRequestStatusAncestor
+}
+
+// MergeCheckStatus returns the API representation of the stored merge check result
+func (pr *PullRequest) MergeCheckStatus() structs.MergeCheckStatus {
+	// A merged row keeps the status it had before the merge, so check HasMerged first
+	if pr.HasMerged {
+		return structs.MergeCheckStatusMerged
+	}
+	switch pr.Status {
+	case PullRequestStatusChecking:
+		return structs.MergeCheckStatusChecking
+	case PullRequestStatusConflict:
+		return structs.MergeCheckStatusConflict
+	case PullRequestStatusUnrelated, PullRequestStatusError:
+		return structs.MergeCheckStatusError
+	case PullRequestStatusEmpty, PullRequestStatusAncestor:
+		return structs.MergeCheckStatusEmpty
+	case PullRequestStatusMergeable:
+		return structs.MergeCheckStatusNoConflict
+	default: // unknown statuses must not masquerade as a successful check
+		return structs.MergeCheckStatusError
+	}
 }
 
 // IsFromFork return true if this PR is from a fork.

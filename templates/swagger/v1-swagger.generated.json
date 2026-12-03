@@ -31910,6 +31910,20 @@
           "type": "string",
           "x-go-name": "MergeBase"
         },
+        "merge_check_status": {
+          "description": "The stored result of the merge check, it can lag behind the latest push until the check finishes",
+          "type": "string",
+          "enum": [
+            "merged",
+            "checking",
+            "conflict",
+            "error",
+            "empty",
+            "no_conflict"
+          ],
+          "x-go-enum-desc": "merged MergeCheckStatusMerged the pull request has been merged\nchecking MergeCheckStatusChecking the merge check has not finished yet\nconflict MergeCheckStatusConflict merging into the base branch produces conflicts\nerror MergeCheckStatusError the merge check failed or the branches share no history\nempty MergeCheckStatusEmpty there is nothing to merge\nno_conflict MergeCheckStatusNoConflict the merge check found no conflict",
+          "x-go-name": "MergeCheckStatus"
+        },
         "merge_commit_sha": {
           "description": "The SHA of the merge commit",
           "type": "string",
