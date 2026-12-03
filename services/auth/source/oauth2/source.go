@@ -28,6 +28,10 @@ type Source struct {
 	GroupTeamMapRemoval bool
 	RestrictedGroup     string
 
+	// ClaimSyncEnabled re-applies the group/admin/team mappings from a verified OIDC ID token
+	// returned by the refresh-token sync. Off by default; unverifiable or missing claims never change permissions.
+	ClaimSyncEnabled bool
+
 	SSHPublicKeyClaimName string
 	FullNameClaimName     string
 	ExternalIDClaim       string

@@ -18,7 +18,6 @@ import (
 	"gitea.dev/models/auth"
 	user_model "gitea.dev/models/user"
 	auth_module "gitea.dev/modules/auth"
-	"gitea.dev/modules/container"
 	"gitea.dev/modules/egress"
 	"gitea.dev/modules/httplib"
 	"gitea.dev/modules/log"
@@ -214,23 +213,6 @@ func SignInOAuthCallback(ctx *context.Context) {
 	handleOAuth2SignIn(ctx, authSource, u, gothUser)
 }
 
-func claimValueToStringSet(claimValue any) container.Set[string] {
-	var groups []string
-
-	switch rawGroup := claimValue.(type) {
-	case []string:
-		groups = rawGroup
-	case []any:
-		for _, group := range rawGroup {
-			groups = append(groups, fmt.Sprintf("%s", group))
-		}
-	default:
-		str := fmt.Sprintf("%s", rawGroup)
-		groups = strings.Split(str, ",")
-	}
-	return container.SetOf(groups...)
-}
-
 func syncGroupsToTeams(ctx *context.Context, source *oauth2.Source, gothUser *goth.User, u *user_model.User) error {
 	if source.GroupTeamMap != "" || source.GroupTeamMapRemoval {
 		groupTeamMapping, err := auth_module.UnmarshalGroupTeamMapping(source.GroupTeamMap)
@@ -238,7 +220,7 @@ func syncGroupsToTeams(ctx *context.Context, source *oauth2.Source, gothUser *go
 			return err
 		}
 
-		groups := getClaimedGroups(source, gothUser)
+		groups, _ := oauth2.GetGroupClaimSet(source, gothUser.RawData)
 
 		if err := source_service.SyncGroupsToTeams(ctx, u, groups, groupTeamMapping, source.GroupTeamMapRemoval); err != nil {
 			return err
@@ -248,17 +230,8 @@ func syncGroupsToTeams(ctx *context.Context, source *oauth2.Source, gothUser *go
 	return nil
 }
 
-func getClaimedGroups(source *oauth2.Source, gothUser *goth.User) container.Set[string] {
-	groupClaims, has := gothUser.RawData[source.GroupClaimName]
-	if !has {
-		return nil
-	}
-
-	return claimValueToStringSet(groupClaims)
-}
-
 func getUserAdminAndRestrictedFromGroupClaims(source *oauth2.Source, gothUser *goth.User) (isAdmin optional.Option[user_service.UpdateOptionField[bool]], isRestricted optional.Option[bool]) {
-	groups := getClaimedGroups(source, gothUser)
+	groups, _ := oauth2.GetGroupClaimSet(source, gothUser.RawData)
 
 	if source.AdminGroup != "" {
 		isAdmin = user_service.UpdateOptionFieldFromSync(groups.Contains(source.AdminGroup))
@@ -366,7 +339,7 @@ func handleOAuth2SignIn(ctx *context.Context, authSource *auth.Source, u *user_m
 		return
 	}
 
-	groups := getClaimedGroups(oauth2Source, &gothUser)
+	groups, _ := oauth2.GetGroupClaimSet(oauth2Source, gothUser.RawData)
 
 	opts := &user_service.UpdateOptions{}
 
@@ -488,7 +461,7 @@ func oAuth2UserLoginCallback(ctx *context.Context, authSource *auth.Source, requ
 		}
 
 		if oauth2Source.RequiredClaimValue != "" {
-			groups := claimValueToStringSet(claimInterface)
+			groups := oauth2.ClaimValueToStringSet(claimInterface)
 
 			if !groups.Contains(oauth2Source.RequiredClaimValue) {
 				return nil, goth.User{}, user_model.ErrUserProhibitLogin{Name: gothUser.UserID}

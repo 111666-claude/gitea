@@ -123,4 +123,9 @@
 		<label>{{ctx.Locale.Tr "admin.auths.oauth2_map_group_to_team_removal"}}</label>
 		<input name="oauth2_group_team_map_removal" type="checkbox" {{if .oauth2_group_team_map_removal}}checked{{end}}>
 	</div>
+	<div class="ui checkbox tw-mt-3">
+		<label><strong>{{ctx.Locale.Tr "admin.auths.oauth2_claim_sync"}}</strong></label>
+		<input name="oauth2_claim_sync_enabled" type="checkbox" {{if .oauth2_claim_sync_enabled}}checked{{end}}>
+		<p class="help">{{ctx.Locale.Tr "admin.auths.oauth2_claim_sync_helper"}}</p>
+	</div>
 </div>

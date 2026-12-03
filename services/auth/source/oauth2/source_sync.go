@@ -102,7 +102,15 @@ func (source *Source) refresh(ctx context.Context, provider goth.Provider, u *us
 		u.RefreshToken = token.RefreshToken
 	}
 
-	err = user_model.UpdateExternalUserByExternalID(ctx, u)
+	if err = user_model.UpdateExternalUserByExternalID(ctx, u); err != nil {
+		return err
+	}
 
-	return err
+	// Optional authorization-claim sync: only verified new OIDC claims change permissions,
+	// and every failure inside is logged without touching the user's current permissions.
+	if source.ClaimSyncEnabled {
+		source.SyncClaimsFromRefresh(ctx, u, user, token)
+	}
+
+	return nil
 }
