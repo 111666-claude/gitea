@@ -13186,6 +13186,34 @@
         ]
       }
     },
+    "/admin/users/{username}/sessions": {
+      "delete": {
+        "operationId": "adminDeleteUserSessions",
+        "parameters": [
+          {
+            "description": "username of the user whose web sessions are revoked",
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/empty"
+          },
+          "default": {
+            "$ref": "#/components/responses/error"
+          }
+        },
+        "summary": "Revoke all web sessions of a user",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/gitignore/templates": {
       "get": {
         "operationId": "listGitignoresTemplates",

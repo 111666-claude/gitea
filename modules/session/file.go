@@ -92,6 +92,24 @@ func (b *fileBackend) destroy(sid string) error {
 	return ignoreNotExist(os.Remove(b.filepath(sid)))
 }
 
+func (b *fileBackend) destroyByUID(uid int64) error {
+	b.lock.Lock()
+	defer b.lock.Unlock()
+	return filepath.WalkDir(b.rootPath, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return ignoreNotExist(err)
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return ignoreNotExist(err)
+		}
+		if sessionUID, ok := sessionDataUID(data); ok && sessionUID == uid {
+			return ignoreNotExist(os.Remove(path))
+		}
+		return nil
+	})
+}
+
 func (b *fileBackend) expired(path string) bool {
 	info, err := os.Lstat(path)
 	return err == nil && time.Since(info.ModTime()) > b.maxLifetime

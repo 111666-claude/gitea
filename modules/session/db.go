@@ -35,6 +35,21 @@ func (b *dbBackend) destroy(sid string) error {
 	return auth.DestroySession(dbContext(), sid)
 }
 
+func (b *dbBackend) destroyByUID(uid int64) error {
+	sessions, err := auth.ListSessions(dbContext())
+	if err != nil {
+		return err
+	}
+	for _, sess := range sessions {
+		if sessionUID, ok := sessionDataUID(sess.Data); ok && sessionUID == uid {
+			if err := auth.DestroySession(dbContext(), sess.Key); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func (b *dbBackend) gc() {
 	if err := auth.CleanupSessions(dbContext(), b.maxLifetime); err != nil {
 		log.Error("Unable to garbage collect sessions: %v", err)

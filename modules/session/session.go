@@ -10,6 +10,7 @@ import (
 	"encoding/gob"
 	"fmt"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"gitea.dev/modules/graceful"
@@ -22,6 +23,7 @@ type backend interface {
 	load(sid string) ([]byte, error)                 // returns nil for missing or expired sessions, refreshes the expiry of others
 	save(sid string, data []byte, create bool) error // without create, only an existing session is updated
 	destroy(sid string) error
+	destroyByUID(uid int64) error
 	gc()
 }
 
@@ -51,15 +53,40 @@ func newBackend(provider, config string, maxLifetime int64) (backend, error) {
 	return nil, fmt.Errorf(`unsupported [session] PROVIDER %q, supported are "memory", "file", "redis" and "db", use "db" or "redis" to replace the removed "mysql", "postgres", "couchbase" and "memcache" providers`, provider)
 }
 
+// activeBackend is the backend created by Sessioner, kept so user sessions can be revoked outside a request
+var activeBackend atomic.Value // stores backend
+
 func Sessioner() (func(next http.Handler) http.Handler, error) {
-	backend, err := newBackend(setting.SessionConfig.Provider, setting.SessionConfig.ProviderConfig, setting.SessionConfig.Maxlifetime)
+	b, err := newBackend(setting.SessionConfig.Provider, setting.SessionConfig.ProviderConfig, setting.SessionConfig.Maxlifetime)
 	if err != nil {
 		return nil, err
 	}
-	go runGC(graceful.GetManager().ShutdownContext(), backend, time.Duration(setting.SessionConfig.Gclifetime)*time.Second)
+	activeBackend.Store(b)
+	go runGC(graceful.GetManager().ShutdownContext(), b, time.Duration(setting.SessionConfig.Gclifetime)*time.Second)
 	return func(next http.Handler) http.Handler {
-		return sessionHandler(backend, next)
+		return sessionHandler(b, next)
 	}, nil
+}
+
+// DestroyUserSessions invalidates all web sessions of a user, e.g. when an admin
+// revokes access after the user was deactivated in an external identity provider.
+// API tokens are not sessions and are unaffected.
+func DestroyUserSessions(uid int64) error {
+	b, _ := activeBackend.Load().(backend)
+	if b == nil {
+		return nil // no session middleware is in use (e.g. install routes)
+	}
+	return b.destroyByUID(uid)
+}
+
+// sessionDataUID extracts the user ID from encoded session data
+func sessionDataUID(encoded []byte) (int64, bool) {
+	var data map[any]any
+	if err := util.UnpackData(encoded, &data); err != nil {
+		return 0, false
+	}
+	uid, ok := data[KeyUID].(int64)
+	return uid, ok
 }
 
 func sessionHandler(backend backend, next http.Handler) http.Handler {

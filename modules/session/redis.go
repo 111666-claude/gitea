@@ -67,4 +67,29 @@ func (b *redisBackend) destroy(sid string) error {
 	return b.client.Del(graceful.GetManager().HammerContext(), b.prefix+sid).Err()
 }
 
+func (b *redisBackend) destroyByUID(uid int64) error {
+	ctx := graceful.GetManager().HammerContext()
+	iter := b.client.Scan(ctx, 0, b.prefix+"*", 0).Iterator()
+	var keys []string
+	for key := range iter.Vals(ctx) {
+		data, err := b.client.Get(ctx, key).Bytes()
+		if errors.Is(err, redis.Nil) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if sessionUID, ok := sessionDataUID(data); ok && sessionUID == uid {
+			keys = append(keys, key)
+		}
+	}
+	if err := iter.Err(); err != nil {
+		return err
+	}
+	if len(keys) > 0 {
+		return b.client.Del(ctx, keys...).Err()
+	}
+	return nil
+}
+
 func (*redisBackend) gc() {}

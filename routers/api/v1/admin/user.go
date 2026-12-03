@@ -20,6 +20,7 @@ import (
 	"gitea.dev/modules/auth/password"
 	"gitea.dev/modules/log"
 	"gitea.dev/modules/optional"
+	"gitea.dev/modules/session"
 	"gitea.dev/modules/setting"
 	api "gitea.dev/modules/structs"
 	"gitea.dev/modules/timeutil"
@@ -499,6 +500,32 @@ func SearchUsers(ctx *context.APIContext) {
 	ctx.SetLinkHeader(maxResults, listOptions.PageSize)
 	ctx.SetTotalCountHeader(maxResults)
 	ctx.JSON(http.StatusOK, &results)
+}
+
+// DeleteUserSessions api for revoking all web sessions of a user
+func DeleteUserSessions(ctx *context.APIContext) {
+	// swagger:operation DELETE /admin/users/{username}/sessions admin adminDeleteUserSessions
+	// ---
+	// summary: Revoke all web sessions of a user
+	// produces:
+	// - application/json
+	// parameters:
+	// - name: username
+	//   in: path
+	//   description: username of the user whose web sessions are revoked
+	//   type: string
+	//   required: true
+	// responses:
+	//   "204":
+	//     "$ref": "#/responses/empty"
+	//   default:
+	//     "$ref": "#/responses/error"
+
+	if err := session.DestroyUserSessions(ctx.ContextUser.ID); err != nil {
+		ctx.APIErrorInternal(err)
+		return
+	}
+	ctx.Status(http.StatusNoContent)
 }
 
 // RenameUser api for renaming a user

@@ -225,6 +225,21 @@ func TestSession(t *testing.T) {
 				assert.Equal(t, 1, get(sid, "first"))
 			})
 
+			t.Run("DestroyByUIDRemovesOnlyMatchingSessions", func(t *testing.T) {
+				createForUser := func(uid int64) string {
+					cookies := serve("", func(_ http.ResponseWriter, _ *http.Request, sess Store) {
+						require.NoError(t, sess.Set(KeyUID, uid))
+					}).Result().Cookies()
+					require.Len(t, cookies, 1)
+					return cookies[0].Value
+				}
+				sid1, sid2 := createForUser(1), createForUser(2)
+				require.NoError(t, backend.destroyByUID(1))
+				assert.Nil(t, get(sid1, KeyUID))
+				assert.Equal(t, int64(2), get(sid2, KeyUID))
+				require.NoError(t, backend.destroyByUID(1)) // idempotent
+			})
+
 			t.Run("UndecodableDataReadsAsEmptySession", func(t *testing.T) {
 				sid := newSessionID()
 				require.NoError(t, backend.save(sid, []byte("undecodable"), true))

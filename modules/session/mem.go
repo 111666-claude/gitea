@@ -59,6 +59,16 @@ func (b *memoryBackend) destroy(sid string) error {
 	return nil
 }
 
+func (b *memoryBackend) destroyByUID(uid int64) error {
+	b.lock.Lock()
+	defer b.lock.Unlock()
+	maps.DeleteFunc(b.sessions, func(_ string, sess memorySession) bool {
+		sessionUID, ok := sessionDataUID(sess.data)
+		return ok && sessionUID == uid
+	})
+	return nil
+}
+
 func (b *memoryBackend) gc() {
 	b.lock.Lock()
 	defer b.lock.Unlock()

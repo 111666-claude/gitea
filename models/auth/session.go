@@ -54,6 +54,12 @@ func GetSession(ctx context.Context, key string) (*Session, bool, error) {
 	return db.Get[Session](ctx, builder.Eq{"`key`": key})
 }
 
+// ListSessions returns all stored sessions
+func ListSessions(ctx context.Context) ([]*Session, error) {
+	sessions := make([]*Session, 0)
+	return sessions, db.GetEngine(ctx).Find(&sessions)
+}
+
 // DestroySession destroys a session
 func DestroySession(ctx context.Context, key string) error {
 	_, err := db.GetEngine(ctx).Delete(&Session{
