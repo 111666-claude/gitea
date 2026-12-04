@@ -68,6 +68,22 @@ func SecretsPost(ctx *context.Context) {
 	shared_secrets.PerformSecretsPost(ctx, scope.BelongingScope, owner, repo, scope.LinkPrefix+"/secrets")
 }
 
+func SecretMetadataPost(ctx *context.Context) {
+	scope, err := getSecretsScope(ctx)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	if ctx.HasError() {
+		ctx.JSONError(ctx.GetErrMsg())
+		return
+	}
+
+	owner, repo := secretAuditTarget(ctx, scope)
+	shared_secrets.PerformSecretMetadataPost(ctx, scope.BelongingScope, owner, repo, ctx.PathParamInt64("secret_id"), scope.LinkPrefix+"/secrets")
+}
+
 func SecretsDelete(ctx *context.Context) {
 	scope, err := getSecretsScope(ctx)
 	if err != nil {

@@ -49,6 +49,21 @@ func PerformSecretsPost(ctx *context.Context, scope actions_model.BelongingScope
 	ctx.JSONRedirect(redirectURL)
 }
 
+func PerformSecretMetadataPost(ctx *context.Context, scope actions_model.BelongingScope, owner *user_model.User, repo *repo_model.Repository, secretID int64, redirectURL string) {
+	form := web.GetForm[*forms.EditSecretMetadataForm](ctx)
+
+	s, err := secret_service.UpdateSecretMetadata(ctx, scope, secretID, form.Name, form.Description)
+	if err != nil {
+		ctx.JSONErrorAuto(err)
+		return
+	}
+
+	audit.RecordScoped(ctx, owner, repo, audit.SecretUpdate, "secret", s.Name)
+
+	ctx.Flash.Success(ctx.Tr("secrets.metadata_save_success", s.Name))
+	ctx.JSONRedirect(redirectURL)
+}
+
 func PerformSecretsDelete(ctx *context.Context, scope actions_model.BelongingScope, owner *user_model.User, repo *repo_model.Repository, redirectURL string) {
 	id := ctx.FormInt64("id")
 

@@ -488,6 +488,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		m.Group("/secrets", func() {
 			m.Get("", shared_actions.Secrets)
 			m.Post("", web.Bind[*forms.AddSecretForm](), shared_actions.SecretsPost)
+			m.Post("/{secret_id}/metadata", web.Bind[*forms.EditSecretMetadataForm](), shared_actions.SecretMetadataPost)
 			m.Post("/delete", shared_actions.SecretsDelete)
 		})
 	}

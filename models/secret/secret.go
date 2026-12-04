@@ -64,6 +64,19 @@ func (err ErrSecretNotFound) Unwrap() error {
 	return util.ErrNotExist
 }
 
+// ErrSecretNameConflict represents a secret name that is already used in the same scope.
+type ErrSecretNameConflict struct {
+	Name string
+}
+
+func (err ErrSecretNameConflict) Error() string {
+	return fmt.Sprintf("secret name already exists [name: %s]", err.Name)
+}
+
+func (err ErrSecretNameConflict) Unwrap() error {
+	return util.ErrAlreadyExist
+}
+
 // InsertEncryptedSecret Creates, encrypts, and validates a new secret with yet unencrypted data and insert into database
 func InsertEncryptedSecret(ctx context.Context, scope actions_model.BelongingScope, name, data, description string) (*Secret, error) {
 	if len(data) > SecretDataMaxLength {
@@ -150,6 +163,21 @@ func UpdateSecret(ctx context.Context, secretID int64, data, description string)
 		return ErrSecretNotFound{}
 	}
 	return err
+}
+
+// UpdateSecretMetadata renames a secret and/or changes its description without touching the encrypted data.
+func UpdateSecretMetadata(ctx context.Context, secret *Secret) error {
+	secret.Description = util.TruncateRunes(secret.Description, SecretDescriptionMaxLength)
+	secret.Name = strings.ToUpper(secret.Name)
+
+	affected, err := db.GetEngine(ctx).ID(secret.ID).Cols("name", "description").Update(secret)
+	if err != nil {
+		return err
+	}
+	if affected != 1 {
+		return ErrSecretNotFound{Name: secret.Name}
+	}
+	return nil
 }
 
 func GetSecretsOfTask(ctx context.Context, task *actions_model.ActionTask) (map[string]string, error) {

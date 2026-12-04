@@ -226,6 +226,13 @@ type AddSecretForm struct {
 	Description string `binding:"MaxSize(65535)"`
 }
 
+// EditSecretMetadataForm for renaming a secret or changing its description without changing its value
+type EditSecretMetadataForm struct {
+	middleware.FormDefaultValidator
+	Name        string `binding:"Required;MaxSize(255)"`
+	Description string `binding:"MaxSize(65535)"`
+}
+
 type EditVariableForm struct {
 	middleware.FormDefaultValidator
 	Name        string `binding:"Required;MaxSize(255)"`
