@@ -311,18 +311,28 @@ func ViewProject(ctx *context.Context) {
 		milestoneIDs = []int64{db.NoConditionID}
 	}
 
-	issuesMap, err := project_service.LoadIssuesFromProject(ctx, project, &issues_model.IssuesOptions{
+	boardOpts := &issues_model.IssuesOptions{
 		RepoIDs:      []int64{ctx.Repo.Repository.ID},
 		LabelIDs:     preparedLabelFilter.SelectedLabelIDs,
 		AssigneeID:   assigneeID,
 		MilestoneIDs: milestoneIDs,
-	})
+		Paginator:    project_service.BoardFirstPageOptions(columns),
+	}
+	issuesMap, err := project_service.LoadIssuesFromProject(ctx, project, boardOpts)
 	if err != nil {
 		ctx.ServerErrorAuto(err)
 		return
 	}
 	for _, column := range columns {
 		column.NumIssues = int64(len(issuesMap[column.ID]))
+		if column.IsAutomatic() {
+			// the first page does not hold every card, so the badge needs the unfiltered-by-page total
+			column.NumIssues, err = project_service.CountIssuesInColumn(ctx, project, column, boardOpts)
+			if err != nil {
+				ctx.ServerErrorAuto(err)
+				return
+			}
+		}
 	}
 
 	if project.CardType != project_model.CardTypeTextOnly {
@@ -410,6 +420,7 @@ func ViewProject(ctx *context.Context) {
 	ctx.Data["Project"] = project
 	ctx.Data["IssuesMap"] = issuesMap
 	ctx.Data["Columns"] = columns
+	ctx.Data["BoardPageSize"] = setting.UI.IssuePagingNum
 
 	ctx.HTML(http.StatusOK, tplProjectsView)
 }

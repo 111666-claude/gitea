@@ -1,0 +1,5 @@
+{{range .Issues}}
+	<div class="issue-card tw-break-anywhere" data-issue="{{.ID}}">
+		{{template "repo/issue/card" (dict "Issue" . "Page" $)}}
+	</div>
+{{end}}

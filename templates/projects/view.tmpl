@@ -83,13 +83,16 @@
 
 	<div id="project-board" class="board {{if $canWriteProject}}sortable{{end}}" data-project-board-writable="{{$canWriteProject}}" {{if $canWriteProject}}data-url="{{$.Link}}/move"{{end}}>
 		{{range .Columns}}
-			<div class="project-column" {{if .Color}}style="background: {{.Color}} !important; color: {{ContrastColor .Color}} !important"{{end}} data-id="{{.ID}}" data-sorting="{{.Sorting}}" data-url="{{$.Link}}/{{.ID}}">
+			<div class="project-column" {{if .Color}}style="background: {{.Color}} !important; color: {{ContrastColor .Color}} !important"{{end}} data-id="{{.ID}}" data-sorting="{{.Sorting}}" data-url="{{$.Link}}/{{.ID}}" data-sort-mode="{{.SortMode.String}}"{{if .IsAutomatic}} data-automatic-sort="true"{{end}}>
 				<div class="project-column-header{{if $canWriteProject}} tw-cursor-grab{{end}}">
 					<div class="ui circular label project-column-issue-count">
 						{{.NumIssues}}
 					</div>
 					<div class="project-column-title-text flex-text-inline gt-ellipsis" {{if .Default}}data-tooltip-content="{{ctx.Locale.Tr "repo.projects.column.default_column_hint"}}"{{end}}>
 						{{if .Default}}{{svg "octicon-star"}} {{end}}{{.Title}}
+						{{if .IsAutomatic}}
+							<span class="project-column-sort-badge" data-tooltip-content="{{ctx.Locale.Tr "repo.projects.column.sort.automatic_hint"}}">{{svg "octicon-sort-desc" 14}}</span>
+						{{end}}
 					</div>
 					{{if $canWriteProject}}
 						<div class="ui dropdown tw-p-1">
@@ -102,6 +105,9 @@
 									data-modal-project-column-id="{{.ID}}"
 									data-modal-project-column-title-input="{{.Title}}"
 									data-modal-project-column-color-input="{{.Color}}"
+									data-modal-project-column-sort-mode="{{.SortMode.String}}"
+									data-modal-project-column-auto-sort-field="{{.AutoSortField.String}}"
+									data-modal-project-column-auto-sort-direction="{{.AutoSortDirection.String}}"
 								>
 									{{svg "octicon-pencil"}} {{ctx.Locale.Tr "repo.projects.column.edit"}}
 								</a>
@@ -131,6 +137,12 @@
 						</div>
 					{{end}}
 				</div>
+				{{if and .IsAutomatic (ge (len (index $.IssuesMap .ID)) $.BoardPageSize)}}
+					{{$columnIssuesURL := QueryBuild (print $.Link "/" .ID "/issues") "labels" $.SelectLabels "assignee" $.AssigneeID "milestone" $.MilestoneID}}
+					<button type="button" class="ui tiny basic button project-column-load-more" data-url="{{$columnIssuesURL}}" data-page="1">
+						{{ctx.Locale.Tr "repo.projects.column.load_more"}}
+					</button>
+				{{end}}
 			</div>
 		{{end}}
 	</div>
@@ -151,6 +163,30 @@
 				<div class="color-picker-combo" data-global-init="initColorPicker">
 					<input maxlength="7" placeholder="#c320f6" id="project-column-color-input" name="color">
 					{{template "repo/issue/label_precolors"}}
+				</div>
+			</div>
+			<div class="field">
+				<label for="project-column-sort-mode-input">{{ctx.Locale.Tr "repo.projects.column.sort_mode"}}</label>
+				<select class="ui dropdown" id="project-column-sort-mode-input" name="sort_mode">
+					<option value="0">{{ctx.Locale.Tr "repo.projects.column.sort_mode.manual"}}</option>
+					<option value="1">{{ctx.Locale.Tr "repo.projects.column.sort_mode.automatic"}}</option>
+				</select>
+			</div>
+			<div class="tw-flex tw-gap-2 project-column-auto-sort-fields tw-hidden">
+				<div class="field tw-flex-1">
+					<label for="project-column-auto-sort-field-input">{{ctx.Locale.Tr "repo.projects.column.auto_sort_field"}}</label>
+					<select class="ui dropdown" id="project-column-auto-sort-field-input" name="auto_sort_field">
+						<option value="0">{{ctx.Locale.Tr "repo.projects.column.auto_sort_field.created"}}</option>
+						<option value="1">{{ctx.Locale.Tr "repo.projects.column.auto_sort_field.updated"}}</option>
+						<option value="2">{{ctx.Locale.Tr "repo.projects.column.auto_sort_field.closed"}}</option>
+					</select>
+				</div>
+				<div class="field tw-flex-1">
+					<label for="project-column-auto-sort-direction-input">{{ctx.Locale.Tr "repo.projects.column.auto_sort_direction"}}</label>
+					<select class="ui dropdown" id="project-column-auto-sort-direction-input" name="auto_sort_direction">
+						<option value="0">{{ctx.Locale.Tr "repo.projects.column.auto_sort_direction.desc"}}</option>
+						<option value="1">{{ctx.Locale.Tr "repo.projects.column.auto_sort_direction.asc"}}</option>
+					</select>
 				</div>
 			</div>
 			<div class="actions">

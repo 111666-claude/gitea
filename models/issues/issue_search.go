@@ -26,18 +26,21 @@ const ScopeSortPrefix = "scope-"
 
 // IssuesOptions represents options of an issue.
 type IssuesOptions struct { //nolint:revive // export stutter
-	Paginator          *db.ListOptions
-	RepoIDs            []int64 // overwrites RepoCond if the length is not 0
-	AllPublic          bool    // include also all public repositories
-	RepoCond           builder.Cond
-	AssigneeID         string // "(none)" or "(any)" or a user ID
-	PosterID           string // a user ID
-	MentionedID        int64
-	ReviewRequestedID  int64
-	ReviewedID         int64
-	SubscriberID       int64
-	MilestoneIDs       []int64
-	ProjectIDs         []int64
+	Paginator         *db.ListOptions
+	RepoIDs           []int64 // overwrites RepoCond if the length is not 0
+	AllPublic         bool    // include also all public repositories
+	RepoCond          builder.Cond
+	AssigneeID        string // "(none)" or "(any)" or a user ID
+	PosterID          string // a user ID
+	MentionedID       int64
+	ReviewRequestedID int64
+	ReviewedID        int64
+	SubscriberID      int64
+	MilestoneIDs      []int64
+	ProjectIDs        []int64
+	// ProjectColumnIDs restricts a single-project query to the given project_issue.project_board_id
+	// values. A 0 entry claims legacy rows that the board renders in the default column.
+	ProjectColumnIDs   []int64
 	IsClosed           optional.Option[bool]
 	IsPull             optional.Option[bool]
 	LabelIDs           []int64
@@ -124,6 +127,19 @@ func applySorts(sess db.Session, sortType string, priorityRepoID int64) {
 			Desc("issue.id")
 	case "project-column-sorting":
 		sess.Asc("project_issue.sorting").Desc("issue.created_unix").Desc("issue.id")
+	case "project-column-auto-created-desc":
+		sess.Desc("issue.created_unix").Desc("issue.id")
+	case "project-column-auto-created-asc":
+		sess.Asc("issue.created_unix").Asc("issue.id")
+	case "project-column-auto-updated-desc":
+		sess.Desc("issue.updated_unix").Desc("issue.id")
+	case "project-column-auto-updated-asc":
+		sess.Asc("issue.updated_unix").Asc("issue.id")
+	case "project-column-auto-closed-desc":
+		// never-closed issues carry a zero timestamp, which desc sorts below every closed issue
+		sess.Desc("issue.closed_unix").Desc("issue.id")
+	case "project-column-auto-closed-asc":
+		sess.Asc("issue.closed_unix").Asc("issue.id")
 	default:
 		sess.Desc("issue.created_unix").Desc("issue.id")
 	}
@@ -209,6 +225,10 @@ func applyProjectCondition(sess db.Session, opts *IssuesOptions) {
 	}
 	// empty projectIDs means all projects,
 	// do not need to apply any condition
+
+	if len(opts.ProjectColumnIDs) > 0 {
+		sess.In("project_issue.project_board_id", opts.ProjectColumnIDs)
+	}
 }
 
 func applyRepoConditions(sess db.Session, opts *IssuesOptions) {

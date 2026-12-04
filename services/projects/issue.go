@@ -14,6 +14,7 @@ import (
 	project_model "gitea.dev/models/project"
 	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/optional"
+	"gitea.dev/modules/setting"
 	"gitea.dev/modules/util"
 	notify_service "gitea.dev/services/notify"
 
@@ -243,8 +244,56 @@ func LoadIssuesAssigneesForProject(ctx context.Context, projectID int64) (users 
 	return users, nil
 }
 
-// LoadIssuesFromProject load issues assigned to each project column inside the given project
+// LoadIssuesFromProject load issues assigned to each project column inside the given project.
+// Manual columns share one query ordered by card sorting; automatic columns are queried
+// separately so each can apply its own timestamp order with a stable issue ID tiebreaker.
+// A paginator only limits automatic columns; manual columns always load every card.
 func LoadIssuesFromProject(ctx context.Context, project *project_model.Project, opts *issues_model.IssuesOptions) (results map[int64]issues_model.IssueList, _ error) {
+	columns, err := project_model.GetColumns(ctx, project.ID, db.ListOptionsAll)
+	if err != nil {
+		return nil, err
+	}
+
+	hasAutomaticColumn := slices.ContainsFunc(columns, func(column *project_model.Column) bool { return column.IsAutomatic() })
+	if !hasAutomaticColumn {
+		return loadManualColumnsIssues(ctx, project, opts)
+	}
+
+	results = make(map[int64]issues_model.IssueList)
+	for _, column := range columns {
+		var paginator *db.ListOptions
+		if column.IsAutomatic() {
+			paginator = opts.Paginator
+		}
+		issueList, err := LoadIssuesFromColumn(ctx, project, column, opts, paginator)
+		if err != nil {
+			return nil, err
+		}
+		if len(issueList) > 0 {
+			results[column.ID] = issueList
+		}
+	}
+	if len(results) == 0 {
+		// avoid creating a default column for an empty project
+		return results, nil
+	}
+	if err := loadBoardIssueAttributes(ctx, results); err != nil {
+		return nil, err
+	}
+	return results, nil
+}
+
+// BoardFirstPageOptions limits the initial board render to one page per automatic column,
+// matching the page size of the "load more" endpoint.
+func BoardFirstPageOptions(columns project_model.ColumnList) *db.ListOptions {
+	if !slices.ContainsFunc(columns, func(column *project_model.Column) bool { return column.IsAutomatic() }) {
+		return nil
+	}
+	return &db.ListOptions{Page: 1, PageSize: setting.UI.IssuePagingNum}
+}
+
+// loadManualColumnsIssues keeps the original single-query board order for manual columns.
+func loadManualColumnsIssues(ctx context.Context, project *project_model.Project, opts *issues_model.IssuesOptions) (results map[int64]issues_model.IssueList, _ error) {
 	issueList, err := issues_model.Issues(ctx, opts.Copy(func(o *issues_model.IssuesOptions) {
 		o.ProjectIDs = []int64{project.ID}
 		o.SortType = "project-column-sorting"
@@ -282,6 +331,45 @@ func LoadIssuesFromProject(ctx context.Context, project *project_model.Project, 
 		results[projectColumnID] = append(results[projectColumnID], issue)
 	}
 	return results, nil
+}
+
+// LoadIssuesFromColumn returns one column's issues in the column's configured order,
+// honoring the board's label, assignee and milestone filters. A nil paginator loads every
+// issue; the order always ends on issue ID, so pages and drag-and-drop share one stable order.
+func LoadIssuesFromColumn(ctx context.Context, project *project_model.Project, column *project_model.Column, opts *issues_model.IssuesOptions, paginator *db.ListOptions) (issues_model.IssueList, error) {
+	sortType := "project-column-sorting"
+	if column.IsAutomatic() {
+		sortType = column.AutoSortType()
+	}
+	issueList, err := issues_model.Issues(ctx, opts.Copy(func(o *issues_model.IssuesOptions) {
+		o.ProjectIDs = []int64{project.ID}
+		o.ProjectColumnIDs = project_model.ColumnIssueBoardIDs(column)
+		o.SortType = sortType
+		o.Paginator = paginator
+	}))
+	if err != nil {
+		return nil, err
+	}
+	return issueList, nil
+}
+
+// CountIssuesInColumn counts the issues of a column matching the board filters.
+func CountIssuesInColumn(ctx context.Context, project *project_model.Project, column *project_model.Column, opts *issues_model.IssuesOptions) (int64, error) {
+	return issues_model.CountIssues(ctx, opts.Copy(func(o *issues_model.IssuesOptions) {
+		o.ProjectIDs = []int64{project.ID}
+		o.ProjectColumnIDs = project_model.ColumnIssueBoardIDs(column)
+	}))
+}
+
+// loadBoardIssueAttributes loads the extra attributes card rendering needs across all columns,
+// mirroring what the single-query manual path used to load.
+func loadBoardIssueAttributes(ctx context.Context, results map[int64]issues_model.IssueList) error {
+	for _, issueList := range results {
+		if err := issueList.LoadComments(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // LoadLinkedPullRequests returns, per issue, the pull requests referencing it that the doer can read

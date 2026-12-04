@@ -194,6 +194,19 @@ func testProjectLifecycle(t *testing.T, scope projectScope, token string) {
 	req = NewRequestWithJSON(t, "PATCH", columnURL, map[string]string{"title": ""}).AddTokenAuth(token)
 	MakeRequest(t, req, http.StatusUnprocessableEntity)
 
+	// columns default to manual ordering; switching to automatic round-trips through the API
+	assert.Equal(t, "manual", editedColumn.SortMode)
+	mode, field, direction := "automatic", "closed", "asc"
+	req = NewRequestWithJSON(t, "PATCH", columnURL, &api.EditProjectColumnOption{
+		SortMode: &mode, AutoSortField: &field, AutoSortDirection: &direction,
+	}).AddTokenAuth(token)
+	automaticColumn := DecodeJSON(t, MakeRequest(t, req, http.StatusOK), &api.ProjectColumn{})
+	assert.Equal(t, "automatic", automaticColumn.SortMode)
+	assert.Equal(t, "closed", automaticColumn.AutoSortField)
+	assert.Equal(t, "asc", automaticColumn.AutoSortDirection)
+	req = NewRequestWithJSON(t, "PATCH", columnURL, map[string]string{"sort_mode": "bogus"}).AddTokenAuth(token)
+	MakeRequest(t, req, http.StatusUnprocessableEntity)
+
 	req = NewRequest(t, "POST", columnURL+"/default").AddTokenAuth(token)
 	MakeRequest(t, req, http.StatusNoContent)
 	unittest.AssertExistsAndLoadBean(t, &project_model.Column{ID: columnIDs[0], Default: true})

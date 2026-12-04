@@ -936,11 +936,42 @@ func CreateProjectColumn(ctx *context.APIContext) {
 		ProjectID: project.ID,
 		CreatorID: ctx.Doer.ID,
 	}
+	if err := applyColumnSortOptions(column, form.SortMode, form.AutoSortField, form.AutoSortDirection); err != nil {
+		ctx.APIError(http.StatusUnprocessableEntity, err.Error())
+		return
+	}
 	if err := project_model.NewColumn(ctx, column); err != nil {
 		ctx.APIErrorAuto(err)
 		return
 	}
 	ctx.JSON(http.StatusCreated, convert.ToProjectColumn(ctx, column, ctx.Doer))
+}
+
+// applyColumnSortOptions maps the API's string sort settings onto the column. Empty values
+// keep the column defaults; unknown names fail the request instead of being silently ignored.
+func applyColumnSortOptions(column *project_model.Column, modeName, fieldName, directionName string) error {
+	if modeName != "" {
+		mode, ok := project_model.ParseColumnSortMode(modeName)
+		if !ok {
+			return util.ErrorWrap(util.ErrUnprocessableContent, "sort_mode must be %q or %q", "manual", "automatic")
+		}
+		column.SortMode = mode
+	}
+	if fieldName != "" {
+		field, ok := project_model.ParseColumnAutoSortField(fieldName)
+		if !ok {
+			return util.ErrorWrap(util.ErrUnprocessableContent, "auto_sort_field must be %q, %q or %q", "created", "updated", "closed")
+		}
+		column.AutoSortField = field
+	}
+	if directionName != "" {
+		direction, ok := project_model.ParseColumnSortDirection(directionName)
+		if !ok {
+			return util.ErrorWrap(util.ErrUnprocessableContent, "auto_sort_direction must be %q or %q", "asc", "desc")
+		}
+		column.AutoSortDirection = direction
+	}
+	return project_model.ValidateColumnSortSettings(column.SortMode, column.AutoSortField, column.AutoSortDirection)
 }
 
 func GetProjectColumn(ctx *context.APIContext) {
@@ -1162,6 +1193,20 @@ func EditProjectColumn(ctx *context.APIContext) {
 			return
 		}
 		column.Sorting = int8(*form.Sorting)
+	}
+	modeName, fieldName, directionName := "", "", ""
+	if form.SortMode != nil {
+		modeName = *form.SortMode
+	}
+	if form.AutoSortField != nil {
+		fieldName = *form.AutoSortField
+	}
+	if form.AutoSortDirection != nil {
+		directionName = *form.AutoSortDirection
+	}
+	if err := applyColumnSortOptions(column, modeName, fieldName, directionName); err != nil {
+		ctx.APIError(http.StatusUnprocessableEntity, err.Error())
+		return
 	}
 
 	if err := project_model.UpdateColumn(ctx, column); err != nil {
@@ -1606,11 +1651,15 @@ func ListProjectColumnIssues(ctx *context.APIContext) {
 	}
 
 	listOptions := utils.GetListOptions(ctx)
+	sortType := "project-column-sorting"
+	if column.IsAutomatic() {
+		sortType = column.AutoSortType()
+	}
 	issuesOpts := &issues_model.IssuesOptions{
 		Paginator:  &listOptions,
 		IssueIDs:   issueIDs,
 		ProjectIDs: []int64{project.ID}, // joins project_issue so the column sorting applies
-		SortType:   "project-column-sorting",
+		SortType:   sortType,
 	}
 	if scope.Repo != nil {
 		// the route already established repo read access, and every issue here is that repo's

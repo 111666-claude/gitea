@@ -56,6 +56,13 @@ type Column struct {
 	Sorting int8   `xorm:"NOT NULL DEFAULT 0"`
 	Color   string `xorm:"VARCHAR(7)"`
 
+	// SortMode, AutoSortField and AutoSortDirection configure how the column orders its
+	// cards; manual columns keep using ProjectIssue.Sorting, automatic ones use an issue
+	// timestamp. Switching modes never rewrites the issues' own sorting values.
+	SortMode          ColumnSortMode      `xorm:"NOT NULL DEFAULT 0"`
+	AutoSortField     ColumnAutoSortField `xorm:"NOT NULL DEFAULT 0"`
+	AutoSortDirection ColumnSortDirection `xorm:"NOT NULL DEFAULT 0"`
+
 	ProjectID int64 `xorm:"INDEX NOT NULL"`
 	CreatorID int64 `xorm:"NOT NULL"`
 
@@ -146,6 +153,9 @@ const maxProjectColumns = 127
 // NewColumn adds a new project column to a given project
 func NewColumn(ctx context.Context, column *Column) error {
 	if err := validateColumnColor(column.Color); err != nil {
+		return err
+	}
+	if err := validateColumnSortSettings(column.SortMode, column.AutoSortField, column.AutoSortDirection); err != nil {
 		return err
 	}
 	column.Title = util.EllipsisDisplayString(column.Title, 255)
@@ -242,14 +252,19 @@ func GetColumnByIDAndProjectID(ctx context.Context, columnID, projectID int64) (
 	return column, nil
 }
 
-// UpdateColumn writes the column's title, sorting and color. Callers load the column
-// first, so every field carries a deliberate value, including a sorting of 0.
+// UpdateColumn writes the column's title, sorting, color and sort settings. Callers load
+// the column first, so every field carries a deliberate value, including a sorting of 0.
 func UpdateColumn(ctx context.Context, column *Column) error {
 	if err := validateColumnColor(column.Color); err != nil {
 		return err
 	}
+	if err := validateColumnSortSettings(column.SortMode, column.AutoSortField, column.AutoSortDirection); err != nil {
+		return err
+	}
 	column.Title = util.EllipsisDisplayString(column.Title, 255)
-	_, err := db.GetEngine(ctx).ID(column.ID).Cols("title", "sorting", "color").Update(column)
+	_, err := db.GetEngine(ctx).ID(column.ID).
+		Cols("title", "sorting", "color", "sort_mode", "auto_sort_field", "auto_sort_direction").
+		Update(column)
 	return err
 }
 

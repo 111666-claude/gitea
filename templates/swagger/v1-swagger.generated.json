@@ -27566,10 +27566,25 @@
         "title"
       ],
       "properties": {
+        "auto_sort_direction": {
+          "description": "For automatic columns, the direction: \"asc\" or \"desc\"",
+          "type": "string",
+          "x-go-name": "AutoSortDirection"
+        },
+        "auto_sort_field": {
+          "description": "For automatic columns, the timestamp field: \"created\", \"updated\" or \"closed\"",
+          "type": "string",
+          "x-go-name": "AutoSortField"
+        },
         "color": {
           "description": "Column color in 6-digit hex format, e.g. #FF0000",
           "type": "string",
           "x-go-name": "Color"
+        },
+        "sort_mode": {
+          "description": "Card order: \"manual\" or \"automatic\"",
+          "type": "string",
+          "x-go-name": "SortMode"
         },
         "title": {
           "type": "string",
@@ -28967,10 +28982,25 @@
       "description": "EditProjectColumnOption represents options for editing a project column",
       "type": "object",
       "properties": {
+        "auto_sort_direction": {
+          "description": "For automatic columns, the direction: \"asc\" or \"desc\"",
+          "type": "string",
+          "x-go-name": "AutoSortDirection"
+        },
+        "auto_sort_field": {
+          "description": "For automatic columns, the timestamp field: \"created\", \"updated\" or \"closed\"",
+          "type": "string",
+          "x-go-name": "AutoSortField"
+        },
         "color": {
           "description": "Column color in 6-digit hex format, e.g. #FF0000",
           "type": "string",
           "x-go-name": "Color"
+        },
+        "sort_mode": {
+          "description": "Card order: \"manual\" or \"automatic\"",
+          "type": "string",
+          "x-go-name": "SortMode"
         },
         "sorting": {
           "description": "Position of the column within the project, between -128 and 127",
@@ -32066,6 +32096,16 @@
       "description": "ProjectColumn represents a project column (board)",
       "type": "object",
       "properties": {
+        "auto_sort_direction": {
+          "description": "Direction used by automatic columns: \"asc\" or \"desc\"; the issue ID tiebreaker follows it",
+          "type": "string",
+          "x-go-name": "AutoSortDirection"
+        },
+        "auto_sort_field": {
+          "description": "Timestamp field used by automatic columns: \"created\", \"updated\" or \"closed\"",
+          "type": "string",
+          "x-go-name": "AutoSortField"
+        },
         "color": {
           "type": "string",
           "x-go-name": "Color"
@@ -32091,6 +32131,11 @@
           "type": "integer",
           "format": "int64",
           "x-go-name": "ProjectID"
+        },
+        "sort_mode": {
+          "description": "\"manual\" keeps the drag-and-drop order, \"automatic\" sorts by the selected timestamp field",
+          "type": "string",
+          "x-go-name": "SortMode"
         },
         "sorting": {
           "type": "integer",

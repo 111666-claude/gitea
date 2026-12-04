@@ -340,6 +340,7 @@ func ViewProject(ctx *context.Context) {
 		AssigneeID:   assigneeID,
 		MilestoneIDs: milestoneIDs,
 		Owner:        project.Owner,
+		Paginator:    project_service.BoardFirstPageOptions(columns),
 	}
 	if ctx.Doer != nil {
 		opts.Doer = ctx.Doer
@@ -354,6 +355,14 @@ func ViewProject(ctx *context.Context) {
 	}
 	for _, column := range columns {
 		column.NumIssues = int64(len(issuesMap[column.ID]))
+		if column.IsAutomatic() {
+			// the first page does not hold every card, so the badge needs the unfiltered-by-page total
+			column.NumIssues, err = project_service.CountIssuesInColumn(ctx, project, column, &opts)
+			if err != nil {
+				ctx.ServerErrorAuto(err)
+				return
+			}
+		}
 	}
 
 	if project.CardType != project_model.CardTypeTextOnly {
@@ -451,6 +460,7 @@ func ViewProject(ctx *context.Context) {
 	ctx.Data["Project"] = project
 	ctx.Data["IssuesMap"] = issuesMap
 	ctx.Data["Columns"] = columns
+	ctx.Data["BoardPageSize"] = setting.UI.IssuePagingNum
 	ctx.Data["Title"] = fmt.Sprintf("%s - %s", project.Title, ctx.ContextUser.DisplayName())
 
 	if _, err := shared_user.RenderUserOrgHeader(ctx); err != nil {

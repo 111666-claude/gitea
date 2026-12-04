@@ -333,6 +333,12 @@ func addProjectWorkflowRoutes(m *web.Router) {
 	m.Post("/workflows/{workflow_id}/delete", project.DeleteWorkflow)
 }
 
+// addProjectBoardReadRoutes registers the read-only board routes, available to every
+// user who can view the project.
+func addProjectBoardReadRoutes(m *web.Router) {
+	m.Get("/{id}/{columnID}/issues", project.ColumnIssues)
+}
+
 // addProjectBoardRoutes registers a board's column and card routes, shared by the
 // repository and owner mount points.
 func addProjectBoardRoutes(m *web.Router) {
@@ -1107,6 +1113,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 				m.Get("/{id}", org.ViewProject)
 				m.Get("/{id}/workflows", org.ProjectWorkflows)
 				m.Get("/{id}/workflows/{workflow_id}", org.ProjectWorkflows)
+				addProjectBoardReadRoutes(m)
 			}, reqAnyRepoUnitAccess(unit.TypeProjects, perm.AccessModeRead, true))
 			m.Group("", func() {
 				m.Get("/new", org.RenderNewProject)
@@ -1508,6 +1515,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		m.Get("/{id}", repo.ViewProject)
 		m.Get("/{id}/workflows", repo.ProjectWorkflows)
 		m.Get("/{id}/workflows/{workflow_id}", repo.ProjectWorkflows)
+		addProjectBoardReadRoutes(m)
 		m.Group("", func() {
 			m.Get("/new", repo.RenderNewProject)
 			m.Post("/new", web.Bind[*forms.CreateProjectForm](), repo.NewProjectPost)

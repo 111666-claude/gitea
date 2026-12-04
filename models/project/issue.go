@@ -33,14 +33,19 @@ func deleteProjectIssuesByProjectID(ctx context.Context, projectID int64) error 
 	return err
 }
 
-// columnIssueIDs lists the project_board_id values a column claims. Rows written before
+// ColumnIssueBoardIDs lists the project_board_id values a column claims. Rows written before
 // 1.22 carry 0, which the board renders in the default column, so the default column has
 // to claim them too.
-func columnIssueIDs(column *Column) []int64 {
+func ColumnIssueBoardIDs(column *Column) []int64 {
 	if column.Default {
 		return []int64{column.ID, 0}
 	}
 	return []int64{column.ID}
+}
+
+// columnIssueIDs lists the project_board_id values a column claims.
+func columnIssueIDs(column *Column) []int64 {
+	return ColumnIssueBoardIDs(column)
 }
 
 // LockProject serializes concurrent card moves of a project, avoiding row-lock deadlocks between them.

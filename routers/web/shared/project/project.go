@@ -4,10 +4,17 @@
 package project
 
 import (
+	"net/http"
+
+	"gitea.dev/models/db"
 	issues_model "gitea.dev/models/issues"
 	project_model "gitea.dev/models/project"
+	repo_model "gitea.dev/models/repo"
+	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/jsonlimit"
+	"gitea.dev/modules/setting"
 	"gitea.dev/modules/web"
+	"gitea.dev/routers/web/shared/issue"
 	"gitea.dev/services/context"
 	"gitea.dev/services/forms"
 	project_service "gitea.dev/services/projects"
@@ -82,12 +89,22 @@ func AddColumnToProjectPost(ctx *context.Context) {
 		return
 	}
 
-	if err := project_model.NewColumn(ctx, &project_model.Column{
+	column := &project_model.Column{
 		ProjectID: project.ID,
 		Title:     form.Title,
 		Color:     form.Color,
 		CreatorID: ctx.Doer.ID,
-	}); err != nil {
+	}
+	if form.SortMode != nil {
+		column.SortMode = project_model.ColumnSortMode(*form.SortMode)
+	}
+	if form.AutoSortField != nil {
+		column.AutoSortField = project_model.ColumnAutoSortField(*form.AutoSortField)
+	}
+	if form.AutoSortDirection != nil {
+		column.AutoSortDirection = project_model.ColumnSortDirection(*form.AutoSortDirection)
+	}
+	if err := project_model.NewColumn(ctx, column); err != nil {
 		ctx.JSONErrorAuto(err)
 		return
 	}
@@ -108,6 +125,15 @@ func EditProjectColumn(ctx *context.Context) {
 	column.Color = form.Color
 	if form.Sorting != 0 {
 		column.Sorting = form.Sorting
+	}
+	if form.SortMode != nil {
+		column.SortMode = project_model.ColumnSortMode(*form.SortMode)
+	}
+	if form.AutoSortField != nil {
+		column.AutoSortField = project_model.ColumnAutoSortField(*form.AutoSortField)
+	}
+	if form.AutoSortDirection != nil {
+		column.AutoSortDirection = project_model.ColumnSortDirection(*form.AutoSortDirection)
 	}
 
 	if err := project_model.UpdateColumn(ctx, column); err != nil {
@@ -180,4 +206,113 @@ func MoveIssues(ctx *context.Context) {
 	}
 
 	ctx.JSONOK()
+}
+
+// ColumnIssues returns one rendered page of an automatic column's cards. The order and
+// filters are identical to the board render, so appending pages never duplicates or skips cards.
+func ColumnIssues(ctx *context.Context) {
+	project, column := findColumn(ctx)
+	if ctx.Written() {
+		return
+	}
+	if !column.IsAutomatic() {
+		ctx.NotFound()
+		return
+	}
+
+	opts, ok := buildColumnIssuesOptions(ctx, project)
+	if !ok {
+		return
+	}
+	page := max(ctx.FormInt("page"), 1)
+	pageSize := setting.UI.IssuePagingNum
+	issueList, err := project_service.LoadIssuesFromColumn(ctx, project, column, opts, &db.ListOptions{Page: page, PageSize: pageSize})
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	if err = issueList.LoadComments(ctx); err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	issuesAttachmentMap := map[int64][]*repo_model.Attachment{}
+	if project.CardType != project_model.CardTypeTextOnly {
+		for _, boardIssue := range issueList {
+			attachments, err := repo_model.GetAttachmentsByIssueIDImagesLatest(ctx, boardIssue.ID)
+			if err != nil {
+				ctx.ServerErrorAuto(err)
+				return
+			}
+			issuesAttachmentMap[boardIssue.ID] = attachments
+		}
+	}
+
+	total, err := project_service.CountIssuesInColumn(ctx, project, column, opts)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	hasMore := int64(page*pageSize) < total
+
+	html, err := ctx.RenderToHTML("projects/column-issues", map[string]any{
+		"Project":             project,
+		"Issues":              issueList,
+		"issuesAttachmentMap": issuesAttachmentMap,
+		"LinkedPRs":           map[int64][]*issues_model.Issue{},
+		"IsRepoAdmin":         ctx.Repo != nil && ctx.Repo.Permission.IsAdmin(),
+		"Repository":          ctx.Repo.Repository,
+	})
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.JSON(http.StatusOK, map[string]any{"html": html, "has_more": hasMore})
+}
+
+// buildColumnIssuesOptions rebuilds the board's label, assignee and milestone filters from
+// the query string so "load more" and the initial page render see the same issue set.
+func buildColumnIssuesOptions(ctx *context.Context, project *project_model.Project) (*issues_model.IssuesOptions, bool) {
+	var repoID int64
+	var owner *user_model.User
+	if ctx.Repo != nil && ctx.Repo.Repository != nil {
+		repoID = ctx.Repo.Repository.ID
+		owner = ctx.Repo.Owner
+	} else {
+		if err := project.LoadOwner(ctx); err != nil {
+			ctx.ServerErrorAuto(err)
+			return nil, false
+		}
+		owner = project.Owner
+	}
+
+	preparedLabelFilter := issue.PrepareFilterIssueLabels(ctx, repoID, owner)
+	if ctx.Written() {
+		return nil, false
+	}
+
+	assigneeID := ctx.FormString("assignee")
+	milestoneID := ctx.FormInt64("milestone")
+	var milestoneIDs []int64
+	if milestoneID > 0 {
+		milestoneIDs = []int64{milestoneID}
+	} else if milestoneID == db.NoConditionID {
+		milestoneIDs = []int64{db.NoConditionID}
+	}
+
+	opts := &issues_model.IssuesOptions{
+		LabelIDs:     preparedLabelFilter.SelectedLabelIDs,
+		AssigneeID:   assigneeID,
+		MilestoneIDs: milestoneIDs,
+		Owner:        project.Owner,
+	}
+	if repoID > 0 {
+		opts.RepoIDs = []int64{repoID}
+	}
+	if ctx.Doer != nil {
+		opts.Doer = ctx.Doer
+	} else {
+		opts.AllPublic = true
+	}
+	return opts, true
 }

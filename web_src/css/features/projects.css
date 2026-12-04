@@ -60,6 +60,17 @@
   opacity: .5;
 }
 
+.project-column-sort-badge {
+  display: inline-flex;
+  align-items: center;
+  opacity: .7;
+}
+
+.project-column-load-more {
+  margin-top: .5rem;
+  flex: 0 0 auto;
+}
+
 .project-column:first-child {
   margin-left: auto !important;
 }

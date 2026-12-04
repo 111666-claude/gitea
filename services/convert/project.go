@@ -163,14 +163,17 @@ func ToProjectColumn(ctx context.Context, column *project_model.Column, doer *us
 
 func toProjectColumn(ctx context.Context, column *project_model.Column, doer *user_model.User, creators map[int64]*user_model.User) *api.ProjectColumn {
 	apiColumn := &api.ProjectColumn{
-		ID:        column.ID,
-		Title:     column.Title,
-		Default:   column.Default,
-		Sorting:   int(column.Sorting),
-		Color:     column.Color,
-		ProjectID: column.ProjectID,
-		CreatedAt: column.CreatedUnix.AsTime(),
-		UpdatedAt: timeStampPtr(column.UpdatedUnix),
+		ID:                column.ID,
+		Title:             column.Title,
+		Default:           column.Default,
+		Sorting:           int(column.Sorting),
+		Color:             column.Color,
+		ProjectID:         column.ProjectID,
+		SortMode:          column.SortMode.String(),
+		AutoSortField:     column.AutoSortField.String(),
+		AutoSortDirection: column.AutoSortDirection.String(),
+		CreatedAt:         column.CreatedUnix.AsTime(),
+		UpdatedAt:         timeStampPtr(column.UpdatedUnix),
 	}
 	if creator, ok := creators[column.CreatorID]; ok {
 		apiColumn.Creator = ToUser(ctx, creator, doer)

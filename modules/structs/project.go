@@ -74,7 +74,13 @@ type ProjectColumn struct {
 	Sorting   int    `json:"sorting"`
 	Color     string `json:"color,omitempty"`
 	ProjectID int64  `json:"project_id"`
-	Creator   *User  `json:"creator,omitempty"`
+	// "manual" keeps the drag-and-drop order, "automatic" sorts by the selected timestamp field
+	SortMode string `json:"sort_mode"`
+	// Timestamp field used by automatic columns: "created", "updated" or "closed"
+	AutoSortField string `json:"auto_sort_field,omitempty"`
+	// Direction used by automatic columns: "asc" or "desc"; the issue ID tiebreaker follows it
+	AutoSortDirection string `json:"auto_sort_direction,omitempty"`
+	Creator           *User  `json:"creator,omitempty"`
 	// swagger:strfmt date-time
 	CreatedAt time.Time `json:"created_at"`
 	// null only for legacy rows that carry no update timestamp
@@ -89,6 +95,12 @@ type CreateProjectColumnOption struct {
 	Title string `json:"title" binding:"Required"`
 	// Column color in 6-digit hex format, e.g. #FF0000
 	Color string `json:"color,omitempty"`
+	// Card order: "manual" or "automatic"
+	SortMode string `json:"sort_mode,omitempty"`
+	// For automatic columns, the timestamp field: "created", "updated" or "closed"
+	AutoSortField string `json:"auto_sort_field,omitempty"`
+	// For automatic columns, the direction: "asc" or "desc"
+	AutoSortDirection string `json:"auto_sort_direction,omitempty"`
 }
 
 // EditProjectColumnOption represents options for editing a project column
@@ -99,6 +111,12 @@ type EditProjectColumnOption struct {
 	Color *string `json:"color,omitempty"`
 	// Position of the column within the project, between -128 and 127
 	Sorting *int `json:"sorting,omitempty"`
+	// Card order: "manual" or "automatic"
+	SortMode *string `json:"sort_mode,omitempty"`
+	// For automatic columns, the timestamp field: "created", "updated" or "closed"
+	AutoSortField *string `json:"auto_sort_field,omitempty"`
+	// For automatic columns, the direction: "asc" or "desc"
+	AutoSortDirection *string `json:"auto_sort_direction,omitempty"`
 }
 
 // MoveProjectColumnsOption represents options for reordering a project's columns
