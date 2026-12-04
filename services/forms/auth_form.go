@@ -80,6 +80,7 @@ type AuthenticationForm struct {
 	Oauth2GroupTeamMap            string `binding:"ValidGroupTeamMap"`
 	Oauth2GroupTeamMapRemoval     bool
 	Oauth2SSHPublicKeyClaimName   string
+	Oauth2GPGPublicKeyClaimName   string
 	Oauth2FullNameClaimName       string
 	OpenIDConnectExternalIDClaim  string
 

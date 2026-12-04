@@ -4,6 +4,8 @@
 package oauth2
 
 import (
+	"strings"
+
 	"gitea.dev/models/auth"
 	"gitea.dev/modules/json"
 )
@@ -29,8 +31,14 @@ type Source struct {
 	RestrictedGroup     string
 
 	SSHPublicKeyClaimName string
+	GPGPublicKeyClaimName string
 	FullNameClaimName     string
 	ExternalIDClaim       string
+}
+
+// ProvidesGPGKeys reports whether this source maps a claim that supplies GPG public keys.
+func (source *Source) ProvidesGPGKeys() bool {
+	return strings.TrimSpace(source.GPGPublicKeyClaimName) != ""
 }
 
 func (source *Source) FromDB(bs []byte) error {

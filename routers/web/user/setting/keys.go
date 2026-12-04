@@ -272,6 +272,15 @@ func DeleteKey(ctx *context.Context) {
 			ctx.ServerErrorAuto(err)
 			return
 		}
+		external, err := asymkey_model.GPGKeyIsExternallyManaged(ctx, key)
+		if err != nil {
+			ctx.ServerErrorAuto(err)
+			return
+		}
+		if external {
+			ctx.JSONError(ctx.Tr("settings.gpg_externally_managed"))
+			return
+		}
 		if err := asymkey_model.DeleteGPGKey(ctx, ctx.Doer, ctx.FormInt64("id")); err != nil {
 			ctx.JSONError("Failed to delete PGP key")
 			return
@@ -346,6 +355,12 @@ func loadKeysData(ctx *context.Context) {
 		return
 	}
 	ctx.Data["GPGKeys"] = gpgkeys
+	externalGPGKeys, err := asymkey_model.GPGKeysAreExternallyManaged(ctx, gpgkeys)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	ctx.Data["ExternalGPGKeys"] = externalGPGKeys
 	tokenToSign := asymkey_model.VerificationToken(ctx.Doer, 1)
 
 	// generate a new aes cipher using the token

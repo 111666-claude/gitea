@@ -92,6 +92,10 @@ func oauthCLIFlags() []cli.Flag {
 			Usage: "Claim name that provides SSH public keys",
 		},
 		&cli.StringFlag{
+			Name:  "gpg-public-key-claim-name",
+			Usage: "Claim name that provides GPG public keys (keys are synced only from a signature-verified OIDC token)",
+		},
+		&cli.StringFlag{
 			Name:  "full-name-claim-name",
 			Usage: "Claim name that provides user's full name",
 		},
@@ -186,6 +190,7 @@ func parseOAuth2Config(c *cli.Command) *oauth2.Source {
 		GroupTeamMap:                  c.String("group-team-map"),
 		GroupTeamMapRemoval:           c.Bool("group-team-map-removal"),
 		SSHPublicKeyClaimName:         c.String("ssh-public-key-claim-name"),
+		GPGPublicKeyClaimName:         c.String("gpg-public-key-claim-name"),
 		FullNameClaimName:             c.String("full-name-claim-name"),
 	}
 }
@@ -279,6 +284,9 @@ func (a *authService) runUpdateOauth(ctx context.Context, c *cli.Command) error 
 	}
 	if c.IsSet("ssh-public-key-claim-name") {
 		oAuth2Config.SSHPublicKeyClaimName = c.String("ssh-public-key-claim-name")
+	}
+	if c.IsSet("gpg-public-key-claim-name") {
+		oAuth2Config.GPGPublicKeyClaimName = c.String("gpg-public-key-claim-name")
 	}
 	if c.IsSet("full-name-claim-name") {
 		oAuth2Config.FullNameClaimName = c.String("full-name-claim-name")

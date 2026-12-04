@@ -63,6 +63,10 @@ func oauth2SignInSync(ctx *context.Context, authSourceID int64, u *user_model.Us
 	if err != nil {
 		log.Error("Unable to sync OAuth2 SSH public key %s: %v", gothUser.Provider, err)
 	}
+
+	if err = oauth2UpdateGPGPubIfNeed(ctx, authSource, &gothUser, u); err != nil {
+		log.Error("Unable to sync OAuth2 GPG public key %s for user %s: %v", gothUser.Provider, u.Name, err)
+	}
 }
 
 func oauth2SyncGetSSHKeys(source *oauth2.Source, gothUser *goth.User) ([]string, error) {
@@ -99,4 +103,19 @@ func oauth2UpdateSSHPubIfNeed(ctx *context.Context, authSource *auth.Source, got
 		return nil
 	}
 	return asymkey_service.RewriteAllPublicKeys(ctx)
+}
+
+// oauth2UpdateGPGPubIfNeed reconciles the GPG keys managed by this OIDC source. The claim
+// must come from an OIDC ID token whose signature, issuer and subject were verified; any
+// failure returns before SynchronizeGPGKeys runs, leaving the existing managed keys intact.
+func oauth2UpdateGPGPubIfNeed(ctx *context.Context, authSource *auth.Source, gothUser *goth.User, user *user_model.User) error {
+	oauth2Source, _ := authSource.Cfg.(*oauth2.Source)
+	if oauth2Source == nil || !oauth2Source.ProvidesGPGKeys() {
+		return nil
+	}
+	gpgKeys, err := oauth2Source.VerifiedGPGKeyClaim(ctx, gothUser)
+	if err != nil {
+		return err
+	}
+	return asymkey_service.SynchronizeGPGKeys(ctx, user, authSource.ID, gpgKeys)
 }

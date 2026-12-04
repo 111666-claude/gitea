@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"gitea.dev/models/auth"
 	"gitea.dev/models/db"
 	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/timeutil"
@@ -36,6 +37,8 @@ type GPGKey struct {
 	CanEncryptComms   bool
 	CanEncryptStorage bool
 	CanCertify        bool
+	// LoginSourceID marks keys managed by an authentication source (0 means uploaded by the user).
+	LoginSourceID int64 `xorm:"NOT NULL DEFAULT 0"`
 }
 
 func init() {
@@ -71,6 +74,7 @@ func PaddedKeyID(keyID string) string {
 type FindGPGKeyOptions struct {
 	db.ListOptions
 	OwnerID        int64
+	LoginSourceID  int64
 	KeyID          string
 	IncludeSubKeys bool
 }
@@ -87,6 +91,9 @@ func (opts FindGPGKeyOptions) ToConds() builder.Cond {
 
 	if opts.OwnerID != 0 {
 		cond = cond.And(builder.Eq{"owner_id": opts.OwnerID})
+	}
+	if opts.LoginSourceID > 0 {
+		cond = cond.And(builder.Eq{"login_source_id": opts.LoginSourceID})
 	}
 	if opts.KeyID != "" {
 		cond = cond.And(builder.Eq{"key_id": opts.KeyID})
@@ -243,4 +250,43 @@ func FindGPGKeyWithSubKeys(ctx context.Context, keyID string) ([]*GPGKey, error)
 		KeyID:          keyID,
 		IncludeSubKeys: true,
 	})
+}
+
+// GPGKeyIsExternallyManaged reports whether the key row is managed by a login source
+// that actively syncs GPG keys. Keys with LoginSourceID == 0 were uploaded by the user.
+func GPGKeyIsExternallyManaged(ctx context.Context, key *GPGKey) (bool, error) {
+	if key == nil || key.LoginSourceID == 0 {
+		return false, nil
+	}
+	source, err := auth.GetSourceByID(ctx, key.LoginSourceID)
+	if err != nil {
+		if auth.IsErrSourceNotExist(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	provider, ok := source.Cfg.(auth.GPGKeyProvider)
+	return ok && provider.ProvidesGPGKeys(), nil
+}
+
+// GPGKeysAreExternallyManaged returns the externally-managed flag for each key in the same order.
+func GPGKeysAreExternallyManaged(ctx context.Context, keys GPGKeyList) ([]bool, error) {
+	externals := make([]bool, len(keys))
+	sourceCache := make(map[int64]bool)
+	for i, key := range keys {
+		if key.LoginSourceID == 0 {
+			continue
+		}
+		managed, cached := sourceCache[key.LoginSourceID]
+		if !cached {
+			var err error
+			managed, err = GPGKeyIsExternallyManaged(ctx, key)
+			if err != nil {
+				return nil, err
+			}
+			sourceCache[key.LoginSourceID] = managed
+		}
+		externals[i] = managed
+	}
+	return externals, nil
 }

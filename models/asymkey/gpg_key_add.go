@@ -159,3 +159,35 @@ func AddGPGKey(ctx context.Context, ownerID int64, content, token, signature str
 		return keys, nil
 	})
 }
+
+// ParseGPGKeyForSource validates an imported entity against the owner's activated email
+// addresses and builds the key row that would be persisted. Source-managed keys are not
+// challenge-verified during synchronization.
+func ParseGPGKeyForSource(ctx context.Context, ownerID int64, entity *openpgp.Entity) (*GPGKey, error) {
+	return parseGPGKey(ctx, ownerID, entity, false)
+}
+
+// StoreGPGKeyFromSource inserts a source-managed certificate, replacing a previous row with
+// the same key ID so rotated subkeys and identities are refreshed together.
+func StoreGPGKeyFromSource(ctx context.Context, ownerID, sourceID int64, entity *openpgp.Entity, content string, existing *GPGKey) error {
+	key, err := parseGPGKey(ctx, ownerID, entity, existing != nil && existing.Verified)
+	if err != nil {
+		return err
+	}
+	key.LoginSourceID = sourceID
+	if existing != nil && (key.Content != existing.Content || existing.OwnerID != ownerID || existing.LoginSourceID != sourceID) {
+		return ErrGPGKeyIDAlreadyUsed{KeyID: key.KeyID}
+	}
+	return db.WithTx(ctx, func(ctx context.Context) error {
+		if existing != nil {
+			deleted, err := deleteGPGKey(ctx, existing.KeyID)
+			if err != nil {
+				return err
+			}
+			if deleted == 0 {
+				return ErrGPGKeyNotExist{ID: existing.ID}
+			}
+		}
+		return addGPGKey(ctx, key, content)
+	})
+}

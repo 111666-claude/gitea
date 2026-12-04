@@ -199,6 +199,7 @@ func parseOAuth2Config(form forms.AuthenticationForm) *oauth2.Source {
 		GroupTeamMapRemoval:           form.Oauth2GroupTeamMapRemoval,
 
 		SSHPublicKeyClaimName: form.Oauth2SSHPublicKeyClaimName,
+		GPGPublicKeyClaimName: form.Oauth2GPGPublicKeyClaimName,
 		FullNameClaimName:     form.Oauth2FullNameClaimName,
 		ExternalIDClaim:       form.OpenIDConnectExternalIDClaim,
 	}

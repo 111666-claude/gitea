@@ -117,6 +117,11 @@ type SSHKeyProvider interface {
 	ProvidesSSHKeys() bool
 }
 
+// GPGKeyProvider configurations provide ProvidesGPGKeys to check if they provide GPGKeys
+type GPGKeyProvider interface {
+	ProvidesGPGKeys() bool
+}
+
 // RegisterableSource configurations provide RegisterSource which needs to be run on creation
 type RegisterableSource interface {
 	RegisterSource() error

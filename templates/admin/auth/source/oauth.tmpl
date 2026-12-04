@@ -65,6 +65,7 @@
 
 	{{range .OAuth2Providers}}
 		<input id="{{.Name}}_SupportSSHPublicKey" value="{{.SupportSSHPublicKey}}" type="hidden">
+		<input id="{{.Name}}_SupportGPGPublicKey" value="{{.SupportGPGPublicKey}}" type="hidden">
 		{{if .CustomURLSettings}}
 		<input id="{{.Name}}_customURLSettings" type="hidden" data-required="{{.CustomURLSettings.Required}}" data-available="true">
 		<input id="{{.Name}}_token_url" value="{{.CustomURLSettings.TokenURL.Value}}" data-available="{{.CustomURLSettings.TokenURL.Available}}" data-required="{{.CustomURLSettings.TokenURL.Required}}" type="hidden">
@@ -87,6 +88,11 @@
 	<div class="field oauth2_ssh_public_key_claim_name">
 		<label>{{ctx.Locale.Tr "admin.auths.oauth2_ssh_public_key_claim_name"}}</label>
 		<input name="oauth2_ssh_public_key_claim_name" value="{{.oauth2_ssh_public_key_claim_name}}" placeholder="sshpubkey">
+	</div>
+	<div class="field oauth2_gpg_public_key_claim_name">
+		<label>{{ctx.Locale.Tr "admin.auths.oauth2_gpg_public_key_claim_name"}}</label>
+		<input name="oauth2_gpg_public_key_claim_name" value="{{.oauth2_gpg_public_key_claim_name}}" placeholder="gpg_keys">
+		<p class="help">{{ctx.Locale.Tr "admin.auths.oauth2_gpg_public_key_claim_helper"}}</p>
 	</div>
 	<div class="open_id_connect_external_id_claim field">
 		<label for="open_id_connect_external_id_claim">{{ctx.Locale.Tr "admin.auths.open_id_connect_external_id_claim"}}</label>

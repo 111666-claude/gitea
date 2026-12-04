@@ -286,6 +286,15 @@ func DeleteGPGKey(ctx *context.APIContext) {
 		ctx.APIErrorInternal(err)
 		return
 	}
+	externallyManaged, err := asymkey_model.GPGKeyIsExternallyManaged(ctx, key)
+	if err != nil {
+		ctx.APIErrorInternal(err)
+		return
+	}
+	if externallyManaged {
+		ctx.APIError(http.StatusForbidden, "GPG Key is externally managed for this user")
+		return
+	}
 	if err := asymkey_model.DeleteGPGKey(ctx, ctx.Doer, ctx.PathParamInt64("id")); err != nil {
 		ctx.APIErrorInternal(err)
 		return
