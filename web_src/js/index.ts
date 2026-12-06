@@ -45,6 +45,7 @@ import {initRepositoryActions} from './features/repo-actions.ts';
 import {initGlobalTooltips} from './modules/tippy.ts';
 import {initGiteaFomantic} from './modules/fomantic.ts';
 import {initRepoIssueList} from './features/repo-issue-list.ts';
+import {initIssueTransfer} from './features/repo-issue-transfer.ts';
 import {initCommonIssueListQuickGoto} from './features/common-issue-list.ts';
 import {initRepoContributors} from './features/contributors.ts';
 import {initRepoCodeFrequency} from './features/code-frequency.ts';
@@ -134,6 +135,7 @@ const initPerformanceTracer = callInitFunctions([
   initRepoGraphGit,
   initRepoIssueContentHistory,
   initRepoIssueList,
+  initIssueTransfer,
   initRepoIssueFilterItemLabel,
   initRepoMigration,
   initRepoMigrationStatusChecker,

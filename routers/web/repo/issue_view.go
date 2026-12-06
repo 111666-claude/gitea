@@ -269,6 +269,13 @@ func combineLabelComments(issue *issues_model.Issue) {
 func prepareIssueViewLoad(ctx *context.Context) *issues_model.Issue {
 	issue, err := issues_model.GetIssueByIndex(ctx, ctx.Repo.Repository.ID, ctx.PathParamInt64("index"))
 	if err != nil {
+		if issues_model.IsErrIssueNotExist(err) {
+			handleMovedIssueRedirect(ctx)
+			if !ctx.Written() {
+				ctx.NotFound()
+			}
+			return nil
+		}
 		ctx.ServerErrorAuto(err)
 		return nil
 	}
@@ -280,6 +287,20 @@ func prepareIssueViewLoad(ctx *context.Context) *issues_model.Issue {
 		return nil
 	}
 	return issue
+}
+
+// handleMovedIssueRedirect follows an issue_redirect record to the issue's new location.
+func handleMovedIssueRedirect(ctx *context.Context) {
+	redirect, err := issues_model.GetIssueRedirect(ctx, ctx.Repo.Repository.ID, ctx.PathParamInt64("index"))
+	if err != nil {
+		return
+	}
+	targetRepo, err := repo_model.GetRepositoryByID(ctx, redirect.RedirectRepoID)
+	if err != nil {
+		log.Error("GetRepositoryByID: %v", err)
+		return
+	}
+	ctx.Redirect(fmt.Sprintf("%s/issues/%d", targetRepo.Link(), redirect.RedirectIndex))
 }
 
 func handleViewIssueRedirectExternal(ctx *context.Context) {

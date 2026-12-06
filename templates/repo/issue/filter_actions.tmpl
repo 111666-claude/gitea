@@ -12,6 +12,9 @@
 				data-action-delete-confirm="{{ctx.Locale.Tr "confirm_delete_selected"}}"
 			>{{ctx.Locale.Tr "repo.issues.delete"}}</button>
 		{{end}}
+		<button type="button" class="ui basic button" id="issue-transfer-button">
+			{{ctx.Locale.Tr "repo.issues.transfer.action"}}
+		</button>
 	<!-- Labels -->
 		<div class="ui {{if not .Labels}}disabled{{end}} dropdown jump item">
 			<span class="text">

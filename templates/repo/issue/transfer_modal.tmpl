@@ -1,0 +1,45 @@
+<dialog class="modal-dialog" id="issue-transfer-modal"
+	data-preview-url="{{$.RepoLink}}/issues/transfer/preview"
+	data-confirm-url="{{$.RepoLink}}/issues/transfer/confirm"
+	data-repo-search-url="{{AppSubUrl}}/api/v1/repos/search"
+	data-label-conflict="{{ctx.Locale.Tr "repo.issues.transfer.label_conflict"}}"
+	data-permission-conflict="{{ctx.Locale.Tr "repo.issues.transfer.permission_conflict"}}"
+	data-version-conflict="{{ctx.Locale.Tr "repo.issues.transfer.version_conflict"}}"
+	data-not-transferable="{{ctx.Locale.Tr "repo.issues.transfer.not_transferable"}}"
+	data-success="{{ctx.Locale.Tr "repo.issues.transfer.success"}}"
+	data-empty="{{ctx.Locale.Tr "repo.issues.transfer.empty"}}"
+>
+	<div class="header">{{ctx.Locale.Tr "repo.issues.transfer.action"}}</div>
+	<div class="content">
+		<div class="field">
+			<label>{{ctx.Locale.Tr "repo.issues.transfer.select_target"}}</label>
+			<div class="ui search" id="issue-transfer-repo-search">
+				<input class="prompt" type="text" autocomplete="off" placeholder="owner/repo">
+				<div class="results"></div>
+			</div>
+		</div>
+		<div id="issue-transfer-preview" class="tw-hidden">
+			<p class="tw-text-grey-light tw-mb-2">
+				<span class="tw-line-through">{{ctx.Locale.Tr "repo.issues.transfer.strikethrough_label"}}</span>
+				{{ctx.Locale.Tr "repo.issues.transfer.label_conflict"}}
+			</p>
+			<table class="ui unstacked table">
+				<thead>
+					<tr>
+						<th>#</th>
+						<th>{{ctx.Locale.Tr "repo.issues.transfer.target_index"}}</th>
+						<th>{{ctx.Locale.Tr "repo.issues.action_label"}}</th>
+						<th></th>
+					</tr>
+				</thead>
+				<tbody></tbody>
+			</table>
+			<div id="issue-transfer-conflicts" class="tw-text-red tw-hidden"></div>
+		</div>
+	</div>
+	<div class="actions">
+		<button class="ui cancel button" type="button">{{ctx.Locale.Tr "modal.cancel"}}</button>
+		<button class="ui button" type="button" id="issue-transfer-preview-btn" disabled>{{ctx.Locale.Tr "repo.issues.transfer.preview"}}</button>
+		<button class="ui primary ok button" type="button" id="issue-transfer-confirm-btn" disabled>{{ctx.Locale.Tr "repo.issues.transfer.confirm"}}</button>
+	</div>
+</dialog>

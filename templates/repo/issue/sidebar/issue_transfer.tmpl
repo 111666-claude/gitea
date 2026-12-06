@@ -1,0 +1,31 @@
+{{if not .Issue.IsPull}}
+	<button type="button" class="tw-mt-1 fluid ui show-modal button" data-modal="#sidebar-transfer-issue">
+		{{svg "octicon-arrow-switch"}}
+		{{ctx.Locale.Tr "repo.issues.transfer"}}
+	</button>
+	<dialog class="modal-dialog" id="sidebar-transfer-issue"
+		data-transfer-url="{{.Issue.Link}}/transfer"
+		data-repo-search-url="{{AppSubUrl}}/api/v1/repos/search"
+		data-success="{{ctx.Locale.Tr "repo.issues.transfer.success"}}"
+	>
+		<div class="header">{{ctx.Locale.Tr "repo.issues.transfer.action"}}</div>
+		<div class="content">
+			<div class="field">
+				<label>{{ctx.Locale.Tr "repo.issues.transfer.select_target"}}</label>
+				<div class="ui search" id="single-issue-transfer-repo-search">
+					<input class="prompt" type="text" autocomplete="off" placeholder="owner/repo">
+					<div class="results"></div>
+				</div>
+			</div>
+		</div>
+		<form class="ui form" method="post" id="single-issue-transfer-form">
+			<input type="hidden" name="target_repo_id" id="single-issue-transfer-repo-id">
+			<div class="actions">
+				<button type="button" class="ui cancel button">{{ctx.Locale.Tr "modal.cancel"}}</button>
+				<button type="submit" class="ui primary button" id="single-issue-transfer-submit" disabled>
+					{{ctx.Locale.Tr "repo.issues.transfer.confirm"}}
+				</button>
+			</div>
+		</form>
+	</dialog>
+{{end}}

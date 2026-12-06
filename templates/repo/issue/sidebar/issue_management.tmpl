@@ -83,6 +83,7 @@
 		{{svg "octicon-trash"}}
 		{{ctx.Locale.Tr "repo.issues.delete"}}
 	</button>
+	{{template "repo/issue/sidebar/issue_transfer" .}}
 	<dialog class="modal-dialog" id="sidebar-delete-issue">
 		<div class="header">
 			{{if .Issue.IsPull}}

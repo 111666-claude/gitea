@@ -7,6 +7,8 @@ import (
 	"context"
 
 	"gitea.dev/models/db"
+
+	"xorm.io/builder"
 )
 
 // RecalculateIssueIndexForRepo create issue_index for repo if not exist and
@@ -20,4 +22,17 @@ func RecalculateIssueIndexForRepo(ctx context.Context, repoID int64) error {
 
 		return db.SyncMaxResourceIndex(ctx, "issue_index", repoID, maxIndex)
 	})
+}
+
+// PeekNextIssueIndex returns the index the next new issue in the repository will get,
+// without consuming it.
+func PeekNextIssueIndex(ctx context.Context, repoID int64) (int64, error) {
+	idx, has, err := db.Get[IssueIndex](ctx, builder.Eq{"group_id": repoID})
+	if err != nil {
+		return 0, err
+	}
+	if !has {
+		return 1, nil
+	}
+	return idx.MaxIndex + 1, nil
 }
