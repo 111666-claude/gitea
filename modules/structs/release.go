@@ -5,6 +5,8 @@ package structs
 
 import (
 	"time"
+
+	"gitea.dev/modules/optional"
 )
 
 // Release represents a repository release
@@ -37,6 +39,9 @@ type Release struct {
 	CreatedAt time.Time `json:"created_at"`
 	// swagger:strfmt date-time
 	PublishedAt *time.Time `json:"published_at"`
+	// The one-time time at which the draft is scheduled to be published; null when not scheduled
+	// swagger:strfmt date-time
+	ScheduledAt *time.Time `json:"scheduled_at"`
 	// The user who published the release
 	Publisher *User `json:"author"`
 	// The files attached to the release
@@ -68,6 +73,9 @@ type CreateReleaseOption struct {
 	IsDraft bool `json:"draft"`
 	// Whether to mark the release as a prerelease
 	IsPrerelease bool `json:"prerelease"`
+	// The one-time time at which the draft should be published automatically. Setting it makes the release a draft until then.
+	// swagger:strfmt date-time
+	ScheduledAt *time.Time `json:"scheduled_at"`
 	// "true" sets the release as the latest, "false" keeps the current latest, "legacy" returns to the newest stable release by date. If omitted, a newly published release becomes the latest only if it is the newest by date
 	MakeLatest MakeLatest `json:"make_latest" binding:"In(,true,false,legacy)"`
 }
@@ -86,6 +94,9 @@ type EditReleaseOption struct {
 	IsDraft *bool `json:"draft"`
 	// Whether to change the prerelease status
 	IsPrerelease *bool `json:"prerelease"`
+	// The one-time time at which the draft should be published automatically. A timestamp sets or updates the schedule; null cancels it; omitting the field leaves it unchanged. Only draft releases can be scheduled.
+	// swagger:strfmt date-time
+	ScheduledAt optional.Option[*time.Time] `json:"scheduled_at,omitzero"`
 	// "true" sets the release as the latest, "false" keeps the current latest, "legacy" returns to the newest stable release by date. If omitted, a newly published release becomes the latest only if it is the newest by date
 	MakeLatest MakeLatest `json:"make_latest" binding:"In(,true,false,legacy)"`
 }

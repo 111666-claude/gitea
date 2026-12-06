@@ -12,6 +12,7 @@ import (
 	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/git"
 	api "gitea.dev/modules/structs"
+	"gitea.dev/modules/timeutil"
 	"gitea.dev/modules/web"
 	"gitea.dev/routers/api/v1/utils"
 	"gitea.dev/services/context"
@@ -266,6 +267,12 @@ func CreateRelease(ctx *context.APIContext) {
 			IsTag:        false,
 			Repo:         ctx.Repo.Repository,
 		}
+		if form.ScheduledAt != nil {
+			// A scheduled release stays a draft until the worker publishes it.
+			rel.IsDraft = true
+			rel.ScheduledUnix = timeutil.TimeStamp(form.ScheduledAt.Unix())
+			rel.ScheduledByID = ctx.Doer.ID
+		}
 		// GitHub doesn't have "tag_message", GitLab has: https://docs.gitlab.com/api/releases/#create-a-release
 		// It doesn't need to be the same as the "release note"
 		if err := release_service.CreateRelease(ctx, ctx.Repo.GitRepo, rel, nil, form.TagMessage, form.MakeLatest); err != nil {
@@ -295,6 +302,11 @@ func CreateRelease(ctx *context.APIContext) {
 		rel.Repo = ctx.Repo.Repository
 		rel.Publisher = ctx.Doer
 		rel.Target = form.Target
+		if form.ScheduledAt != nil {
+			rel.IsDraft = true
+			rel.ScheduledUnix = timeutil.TimeStamp(form.ScheduledAt.Unix())
+			rel.ScheduledByID = ctx.Doer.ID
+		}
 
 		if err = release_service.UpdateRelease(ctx, ctx.Doer, ctx.Repo.GitRepo, rel, nil, nil, nil, form.MakeLatest); err != nil {
 			ctx.APIErrorInternal(err)
@@ -369,6 +381,19 @@ func EditRelease(ctx *context.APIContext) {
 	}
 	if form.IsPrerelease != nil {
 		rel.IsPrerelease = *form.IsPrerelease
+	}
+	if scheduledUnix, hasSchedule, cancelSchedule := release_service.ScheduledTimeFromOption(form.ScheduledAt); hasSchedule {
+		if cancelSchedule {
+			rel.ScheduledUnix = 0
+			rel.ScheduledByID = 0
+		} else {
+			if !rel.IsDraft {
+				ctx.APIError(http.StatusUnprocessableEntity, "scheduled_at can only be set for draft releases")
+				return
+			}
+			rel.ScheduledUnix = scheduledUnix
+			rel.ScheduledByID = ctx.Doer.ID
+		}
 	}
 	if err := release_service.UpdateRelease(ctx, ctx.Doer, ctx.Repo.GitRepo, rel, nil, nil, nil, form.MakeLatest); err != nil {
 		ctx.APIErrorInternal(err)

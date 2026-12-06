@@ -79,15 +79,19 @@ type Release struct {
 	Title            string
 	Sha1             string `xorm:"INDEX VARCHAR(64)"`
 	NumCommits       int64
-	NumCommitsBehind int64              `xorm:"-"`
-	Note             string             `xorm:"TEXT"`
-	RenderedNote     template.HTML      `xorm:"-"`
-	IsDraft          bool               `xorm:"NOT NULL DEFAULT false"`
-	IsPrerelease     bool               `xorm:"NOT NULL DEFAULT false"`
-	IsTag            bool               `xorm:"NOT NULL DEFAULT false"` // will be true only if the record is a tag and has no related releases
-	Attachments      []*Attachment      `xorm:"-"`
-	CreatedUnix      timeutil.TimeStamp `xorm:"INDEX"`
-	PublishedUnix    timeutil.TimeStamp `xorm:"NOT NULL DEFAULT 0"`
+	NumCommitsBehind int64         `xorm:"-"`
+	Note             string        `xorm:"TEXT"`
+	RenderedNote     template.HTML `xorm:"-"`
+	IsDraft          bool          `xorm:"NOT NULL DEFAULT false"`
+	IsPrerelease     bool          `xorm:"NOT NULL DEFAULT false"`
+	IsTag            bool          `xorm:"NOT NULL DEFAULT false"` // will be true only if the record is a tag and has no related releases
+	// ScheduledUnix is the one-time publication time of a draft release; zero means it is not scheduled.
+	ScheduledUnix timeutil.TimeStamp `xorm:"INDEX NOT NULL DEFAULT 0"`
+	// ScheduledByID is the user who set the scheduled publication and is re-checked when the schedule fires.
+	ScheduledByID int64              `xorm:"NOT NULL DEFAULT 0"`
+	Attachments   []*Attachment      `xorm:"-"`
+	CreatedUnix   timeutil.TimeStamp `xorm:"INDEX"`
+	PublishedUnix timeutil.TimeStamp `xorm:"NOT NULL DEFAULT 0"`
 }
 
 func init() {

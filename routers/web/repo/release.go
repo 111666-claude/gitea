@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"gitea.dev/models/db"
 	git_model "gitea.dev/models/git"
@@ -28,6 +29,7 @@ import (
 	"gitea.dev/modules/setting"
 	api "gitea.dev/modules/structs"
 	"gitea.dev/modules/templates"
+	"gitea.dev/modules/timeutil"
 	"gitea.dev/modules/util"
 	"gitea.dev/modules/web"
 	"gitea.dev/routers/web/feed"
@@ -42,6 +44,25 @@ const (
 	tplReleaseNew   templates.TplName = "repo/release/new"
 	tplTagsList     templates.TplName = "repo/tag/list"
 )
+
+// parseReleaseScheduleForm reads the schedule time from the release form.
+// The date-time widget submits an absolute unix timestamp in scheduled_unix; the
+// datetime-local text is accepted as a no-JS fallback interpreted in the UI location.
+func parseReleaseScheduleForm(ctx *context.Context) (timeutil.TimeStamp, error) {
+	if unix := ctx.FormInt64("scheduled_unix"); unix > 0 {
+		return timeutil.TimeStamp(unix), nil
+	}
+	text := strings.TrimSpace(ctx.FormString("scheduled_at"))
+	if text == "" {
+		return 0, nil
+	}
+	for _, layout := range []string{"2006-01-02T15:04:05", "2006-01-02T15:04", time.RFC3339, "2006-01-02 15:04:05"} {
+		if t, err := time.ParseInLocation(layout, text, setting.DefaultUILocation); err == nil {
+			return timeutil.TimeStamp(t.Unix()), nil
+		}
+	}
+	return 0, util.NewInvalidArgumentErrorf("invalid scheduled time: %s", text)
+}
 
 // calReleaseNumCommitsBehind calculates given release has how many commits behind release target.
 func calReleaseNumCommitsBehind(ctx stdCtx.Context, repoCtx *context.Repository, release *repo_model.Release, countCache map[string]int64) error {
@@ -428,6 +449,7 @@ func NewRelease(ctx *context.Context) {
 			ctx.Data["title"] = rel.Title
 			ctx.Data["content"] = rel.Note
 			ctx.Data["attachments"] = rel.Attachments
+			ctx.Data["ScheduledUnix"] = rel.ScheduledUnix
 		}
 	}
 
@@ -495,6 +517,19 @@ func NewReleasePost(ctx *context.Context) {
 		return
 	}
 
+	scheduleUnix, err := parseReleaseScheduleForm(ctx)
+	if err != nil {
+		ctx.JSONError(ctx.Tr("repo.release.schedule_invalid"))
+		return
+	}
+	scheduleSubmit := form.Schedule
+	if scheduleSubmit && scheduleUnix <= 0 {
+		ctx.JSONError(ctx.Tr("repo.release.schedule_time_required"))
+		return
+	}
+	// The schedule only applies to drafts; the publish button submits no schedule intent.
+	wantSchedule := scheduleUnix > 0 && (scheduleSubmit || form.Draft)
+
 	handleTagReleaseError := func(err error) {
 		switch {
 		case release_service.IsErrTagAlreadyExists(err):
@@ -540,9 +575,13 @@ func NewReleasePost(ctx *context.Context) {
 			TagName:      form.TagName,
 			Target:       form.Target,
 			Note:         form.Content,
-			IsDraft:      form.Draft,
+			IsDraft:      form.Draft || scheduleSubmit,
 			IsPrerelease: form.Prerelease,
 			IsTag:        false,
+		}
+		if wantSchedule {
+			rel.ScheduledUnix = scheduleUnix
+			rel.ScheduledByID = ctx.Doer.ID
 		}
 		if err = release_service.CreateRelease(ctx, ctx.Repo.GitRepo, rel, attachmentUUIDs, newTagMsg, util.Iif(form.MakeLatest, api.MakeLatestTrue, "")); err != nil {
 			handleTagReleaseError(err)
@@ -564,10 +603,14 @@ func NewReleasePost(ctx *context.Context) {
 	rel.Title = form.Title
 	rel.Note = form.Content
 	rel.Target = form.Target
-	rel.IsDraft = form.Draft
+	rel.IsDraft = form.Draft || scheduleSubmit
 	rel.IsPrerelease = form.Prerelease
 	rel.PublisherID = ctx.Doer.ID
 	rel.IsTag = false
+	if wantSchedule {
+		rel.ScheduledUnix = scheduleUnix
+		rel.ScheduledByID = ctx.Doer.ID
+	}
 	if err = release_service.UpdateRelease(ctx, ctx.Doer, ctx.Repo.GitRepo, rel, attachmentUUIDs, nil, nil, util.Iif(form.MakeLatest, api.MakeLatestTrue, "")); err != nil {
 		handleTagReleaseError(err)
 		return
@@ -604,6 +647,7 @@ func EditRelease(ctx *context.Context) {
 	ctx.Data["prerelease"] = rel.IsPrerelease
 	ctx.Data["make_latest"] = ctx.Repo.Repository.LatestReleaseID == rel.ID && rel.CanBeLatest()
 	ctx.Data["IsDraft"] = rel.IsDraft
+	ctx.Data["ScheduledUnix"] = rel.ScheduledUnix
 
 	rel.Repo = ctx.Repo.Repository
 	if err := rel.LoadAttributes(ctx); err != nil {
@@ -659,10 +703,36 @@ func EditReleasePost(ctx *context.Context) {
 		}
 	}
 
+	scheduleUnix, err := parseReleaseScheduleForm(ctx)
+	if err != nil {
+		ctx.JSONError(ctx.Tr("repo.release.schedule_invalid"))
+		return
+	}
+	scheduleSubmit := len(form.Schedule) > 0
+	if scheduleSubmit && scheduleUnix <= 0 {
+		ctx.JSONError(ctx.Tr("repo.release.schedule_time_required"))
+		return
+	}
+
 	rel.Title = form.Title
 	rel.Note = form.Content
-	rel.IsDraft = len(form.Draft) > 0
+	rel.IsDraft = len(form.Draft) > 0 || scheduleSubmit
 	rel.IsPrerelease = form.Prerelease
+	switch {
+	case scheduleSubmit:
+		rel.ScheduledUnix = scheduleUnix
+		rel.ScheduledByID = ctx.Doer.ID
+	case rel.IsDraft:
+		// "Save Draft" keeps the picker value; an empty time cancels the schedule.
+		rel.ScheduledUnix = scheduleUnix
+		if scheduleUnix > 0 {
+			rel.ScheduledByID = ctx.Doer.ID
+		} else {
+			rel.ScheduledByID = 0
+		}
+	}
+	// The "Publish Release" button leaves rel.IsDraft=false; UpdateRelease clears
+	// any inherited schedule so the worker cannot publish the release again.
 	var makeLatest api.MakeLatest
 	switch {
 	case form.MakeLatest:
@@ -729,6 +799,30 @@ func deleteReleaseOrTag(ctx *context.Context, isDelTag bool) {
 	}
 
 	redirect()
+}
+
+// CancelReleaseSchedule cancels the one-time scheduled publication of a draft release.
+// The release stays a draft and remains invisible to users without release write access.
+func CancelReleaseSchedule(ctx *context.Context) {
+	rel, err := repo_model.GetReleaseForRepoByID(ctx, ctx.Repo.Repository.ID, ctx.FormInt64("id"))
+	if err != nil {
+		if repo_model.IsErrReleaseNotExist(err) {
+			ctx.JSONErrorNotFound()
+		} else {
+			ctx.ServerErrorAuto(err)
+		}
+		return
+	}
+	if rel.IsTag {
+		ctx.JSONErrorNotFound()
+		return
+	}
+	if err := release_service.CancelReleaseSchedule(ctx, rel); err != nil {
+		ctx.JSONErrorAuto(err)
+		return
+	}
+	ctx.Flash.Success(ctx.Tr("repo.release.schedule_cancelled"))
+	ctx.JSONRedirect(ctx.Repo.RepoLink + "/releases")
 }
 
 func ChangeReleaseReaction(ctx *context.Context) {

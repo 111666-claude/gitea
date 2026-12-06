@@ -313,6 +313,11 @@ func UpdateRelease(ctx context.Context, doer *user_model.User, gitRepo *git.Repo
 	} else if isConvertedFromTag || oldRelease.IsDraft {
 		rel.PublishedUnix = timeutil.TimeStampNow()
 	}
+	// Publishing (including a manual early publish of a scheduled draft) deactivates
+	// the one-time schedule; the scheduled worker only selects draft rows with a due time.
+	if !rel.IsDraft {
+		rel.ScheduledUnix = 0
+	}
 
 	if err := db.WithTx(ctx, func(ctx context.Context) error {
 		if err = repo_model.UpdateRelease(ctx, rel); err != nil {

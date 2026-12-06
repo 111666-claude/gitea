@@ -552,6 +552,7 @@ type NewReleaseForm struct {
 	Title      string `binding:"MaxSize(255)"`
 	Content    string
 	Draft      bool
+	Schedule   bool `form:"schedule"`
 	TagOnly    bool
 	Prerelease bool
 	MakeLatest bool
@@ -573,6 +574,7 @@ type EditReleaseForm struct {
 	Title      string `form:"title" binding:"TrimSpace;Required;MaxSize(255)"`
 	Content    string `form:"content"`
 	Draft      string `form:"draft"`
+	Schedule   string `form:"schedule"`
 	Prerelease bool   `form:"prerelease"`
 	MakeLatest bool   `form:"make_latest"`
 	Files      []string

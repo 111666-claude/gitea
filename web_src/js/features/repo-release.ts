@@ -18,6 +18,49 @@ export function initRepoReleaseNew() {
   registerGlobalInitFunc('initReleaseEditForm', (elForm: HTMLFormElement) => {
     initTagNameEditor(elForm);
     initGenerateReleaseNotes(elForm);
+    initReleaseSchedule(elForm);
+  });
+}
+
+// Convert a unix timestamp to the value format of <input type="datetime-local"> in the browser timezone.
+export function unixToDatetimeLocal(unixSeconds: number): string {
+  const d = new Date(unixSeconds * 1000);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+// Convert a datetime-local value (interpreted in the browser timezone) to unix seconds; 0 for empty/invalid input.
+export function datetimeLocalToUnix(value: string): number {
+  if (!value) return 0;
+  const ms = new Date(value).getTime();
+  return Number.isNaN(ms) ? 0 : Math.floor(ms / 1000);
+}
+
+function initReleaseSchedule(elForm: HTMLFormElement) {
+  const dateInput = elForm.querySelector<HTMLInputElement>('input[type="datetime-local"][name="scheduled_at"]');
+  const unixInput = elForm.querySelector<HTMLInputElement>('input[name="scheduled_unix"]');
+  if (!dateInput || !unixInput) return;
+
+  const presetUnix = Number(dateInput.getAttribute('data-scheduled-unix') || '0');
+  if (presetUnix > 0) {
+    dateInput.value = unixToDatetimeLocal(presetUnix);
+    unixInput.value = String(presetUnix);
+  }
+
+  const syncUnix = () => {
+    unixInput.value = String(datetimeLocalToUnix(dateInput.value));
+  };
+  dateInput.addEventListener('input', syncUnix);
+  dateInput.addEventListener('change', syncUnix);
+
+  // The schedule submit requires a chosen time; the server validates too, this gives immediate feedback.
+  const scheduleButton = elForm.querySelector<HTMLButtonElement>('button[name="schedule"]');
+  scheduleButton?.addEventListener('click', (e) => {
+    syncUnix();
+    if (datetimeLocalToUnix(dateInput.value) <= 0) {
+      e.preventDefault();
+      showErrorToast(elForm.getAttribute('data-schedule-required') || '');
+      dateInput.focus();
+    }
   });
 }
 

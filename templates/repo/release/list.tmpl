@@ -59,6 +59,18 @@
 								Ghost
 							{{end}}
 							</span>
+							{{if and $release.IsDraft (gt $release.ScheduledUnix 0)}}
+								<span class="release-scheduled flex-text-inline tw-ml-2 tw-text-[var(--color-blue)]">
+									{{svg "octicon-clock" 14 "tw-mr-1"}}{{ctx.Locale.Tr "repo.release.scheduled_for" (DateUtils.FullTime $release.ScheduledUnix)}}
+								</span>
+								{{if $.CanCreateRelease}}
+									<button type="button" class="ui mini compact button link-action tw-ml-2"
+										data-url="{{$.RepoLink}}/releases/schedule/cancel?id={{$release.ID}}"
+										data-tooltip-content="{{ctx.Locale.Tr "repo.release.schedule_cancel"}}">
+										{{svg "octicon-x" 12 "tw-mr-1"}}{{ctx.Locale.Tr "repo.release.schedule_cancel"}}
+									</button>
+								{{end}}
+							{{end}}
 							{{if not $release.IsDraft}}
 								<span class="released">
 									{{ctx.Locale.Tr "repo.released_this"}}

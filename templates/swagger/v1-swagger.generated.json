@@ -27858,6 +27858,12 @@
           "type": "boolean",
           "x-go-name": "IsPrerelease"
         },
+        "scheduled_at": {
+          "description": "The one-time time at which the draft should be published automatically. Setting it makes the release a draft until then.",
+          "type": "string",
+          "format": "date-time",
+          "x-go-name": "ScheduledAt"
+        },
         "tag_message": {
           "description": "The message for the git tag",
           "type": "string",
@@ -29154,6 +29160,12 @@
           "description": "Whether to change the prerelease status",
           "type": "boolean",
           "x-go-name": "IsPrerelease"
+        },
+        "scheduled_at": {
+          "description": "The one-time time at which the draft should be published automatically. A timestamp sets or updates the schedule; null cancels it; omitting the field leaves it unchanged. Only draft releases can be scheduled.",
+          "type": "string",
+          "format": "date-time",
+          "x-go-name": "ScheduledAt"
         },
         "tag_name": {
           "description": "The new name of the git tag",
@@ -32909,6 +32921,12 @@
           "type": "string",
           "format": "date-time",
           "x-go-name": "PublishedAt"
+        },
+        "scheduled_at": {
+          "description": "The one-time time at which the draft is scheduled to be published; null when not scheduled",
+          "type": "string",
+          "format": "date-time",
+          "x-go-name": "ScheduledAt"
         },
         "tag_name": {
           "description": "The name of the git tag associated with the release",

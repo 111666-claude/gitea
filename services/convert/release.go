@@ -28,6 +28,7 @@ func ToAPIRelease(ctx context.Context, repo *repo_model.Repository, r *repo_mode
 		IsPrerelease: r.IsPrerelease,
 		CreatedAt:    r.CreatedUnix.AsTime(),
 		PublishedAt:  util.Iif(r.IsDraft, nil, r.PublishedUnix.AsTimePtr()),
+		ScheduledAt:  util.Iif(r.ScheduledUnix > 0, r.ScheduledUnix.AsTimePtr(), nil),
 		Publisher:    ToAuthor(ctx, r.Publisher, r.OriginalAuthor, nil),
 		Attachments:  ToAPIAttachments(ctx, repo, r.Attachments),
 	}

@@ -173,6 +173,7 @@ func initBasicTasks() {
 		registerUpdateMigrationPosterID()
 	}
 	registerCleanupHookTaskTable()
+	registerPublishScheduledReleasesTask()
 	if setting.Packages.Enabled {
 		registerCleanupPackages()
 	}
