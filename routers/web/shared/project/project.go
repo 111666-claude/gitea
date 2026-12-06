@@ -86,6 +86,7 @@ func AddColumnToProjectPost(ctx *context.Context) {
 		ProjectID: project.ID,
 		Title:     form.Title,
 		Color:     form.Color,
+		WIPLimit:  form.WIPLimit,
 		CreatorID: ctx.Doer.ID,
 	}); err != nil {
 		ctx.JSONErrorAuto(err)
@@ -106,6 +107,7 @@ func EditProjectColumn(ctx *context.Context) {
 		column.Title = form.Title
 	}
 	column.Color = form.Color
+	column.WIPLimit = form.WIPLimit
 	if form.Sorting != 0 {
 		column.Sorting = form.Sorting
 	}

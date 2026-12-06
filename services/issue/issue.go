@@ -66,6 +66,10 @@ func NewIssue(ctx context.Context, repo *repo_model.Repository, perm access_mode
 			assigneeCommentMap[assigneeID] = comment
 		}
 		if len(projectIDs) > 0 {
+			// judged in this same transaction, before the project rows are inserted
+			if err := CheckProjectAssignmentWIP(ctx, issue, projectIDs); err != nil {
+				return err
+			}
 			var err error
 			if addedProjectIDs, _, err = issues_model.IssueAssignOrRemoveProject(ctx, issue, issue.Poster, projectIDs); err != nil {
 				return err

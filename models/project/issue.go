@@ -133,7 +133,16 @@ func moveIssuesToAnotherColumn(ctx context.Context, oldColumn, newColumn *Column
 	if err != nil {
 		return err
 	}
+	movedIssueIDs := make([]int64, 0, len(movedIssues))
+	for _, issue := range movedIssues {
+		movedIssueIDs = append(movedIssueIDs, issue.IssueID)
+	}
 	return db.WithTx(ctx, func(ctx context.Context) error {
+		// the bulk move is one placement, so the whole batch is judged against the
+		// target column's WIP limit under the same project lock
+		if err := CheckColumnWIPLimit(ctx, newColumn, movedIssueIDs); err != nil {
+			return err
+		}
 		for i, issue := range movedIssues {
 			issue.ProjectColumnID = newColumn.ID
 			issue.Sorting = nextSorting + int64(i)

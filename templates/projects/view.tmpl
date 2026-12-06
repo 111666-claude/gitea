@@ -66,6 +66,7 @@
 								data-modal-project-column-id=""
 								data-modal-project-column-title-input=""
 								data-modal-project-column-color-input=""
+								data-modal-project-column-wip-limit-input=""
 				>
 					{{svg "octicon-plus"}}
 					{{ctx.Locale.Tr "new_project_column"}}
@@ -83,10 +84,10 @@
 
 	<div id="project-board" class="board {{if $canWriteProject}}sortable{{end}}" data-project-board-writable="{{$canWriteProject}}" {{if $canWriteProject}}data-url="{{$.Link}}/move"{{end}}>
 		{{range .Columns}}
-			<div class="project-column" {{if .Color}}style="background: {{.Color}} !important; color: {{ContrastColor .Color}} !important"{{end}} data-id="{{.ID}}" data-sorting="{{.Sorting}}" data-url="{{$.Link}}/{{.ID}}">
+			<div class="project-column" {{if .Color}}style="background: {{.Color}} !important; color: {{ContrastColor .Color}} !important"{{end}} data-id="{{.ID}}" data-sorting="{{.Sorting}}" data-wip-limit="{{.WIPLimit}}" data-url="{{$.Link}}/{{.ID}}">
 				<div class="project-column-header{{if $canWriteProject}} tw-cursor-grab{{end}}">
-					<div class="ui circular label project-column-issue-count">
-						{{.NumIssues}}
+					<div class="ui circular label project-column-issue-count{{if and .WIPLimit (ge .NumActiveIssues .WIPLimit)}} project-column-wip-full{{end}}" data-wip-limit="{{.WIPLimit}}" data-active-issues="{{.NumActiveIssues}}"{{if .WIPLimit}} data-tooltip-content="{{ctx.Locale.Tr "repo.projects.column.wip_limit_hint" .NumActiveIssues .WIPLimit}}"{{end}}>
+						<span class="project-column-card-count">{{.NumIssues}}</span>{{if .WIPLimit}}<span class="project-column-wip-count">({{.NumActiveIssues}}/{{.WIPLimit}})</span>{{end}}
 					</div>
 					<div class="project-column-title-text flex-text-inline gt-ellipsis" {{if .Default}}data-tooltip-content="{{ctx.Locale.Tr "repo.projects.column.default_column_hint"}}"{{end}}>
 						{{if .Default}}{{svg "octicon-star"}} {{end}}{{.Title}}
@@ -102,6 +103,7 @@
 									data-modal-project-column-id="{{.ID}}"
 									data-modal-project-column-title-input="{{.Title}}"
 									data-modal-project-column-color-input="{{.Color}}"
+									data-modal-project-column-wip-limit-input="{{.WIPLimit}}"
 								>
 									{{svg "octicon-pencil"}} {{ctx.Locale.Tr "repo.projects.column.edit"}}
 								</a>
@@ -126,7 +128,7 @@
 				<div class="divider"{{if .Color}} style="color: {{ContrastColor .Color}} !important"{{end}}></div>
 				<div class="ui cards" data-url="{{$.Link}}/{{.ID}}" data-project="{{$.Project.ID}}" data-board="{{.ID}}" id="board_{{.ID}}">
 					{{range (index $.IssuesMap .ID)}}
-						<div class="issue-card tw-break-anywhere {{if $canWriteProject}}tw-cursor-grab{{end}}" data-issue="{{.ID}}">
+						<div class="issue-card tw-break-anywhere {{if $canWriteProject}}tw-cursor-grab{{end}}" data-issue="{{.ID}}" data-issue-closed="{{.IsClosed}}">
 							{{template "repo/issue/card" (dict "Issue" . "Page" $)}}
 						</div>
 					{{end}}
@@ -152,6 +154,11 @@
 					<input maxlength="7" placeholder="#c320f6" id="project-column-color-input" name="color">
 					{{template "repo/issue/label_precolors"}}
 				</div>
+			</div>
+			<div class="field">
+				<label for="project-column-wip-limit-input">{{ctx.Locale.Tr "repo.projects.column.wip_limit"}}</label>
+				<input id="project-column-wip-limit-input" name="wip_limit" type="number" min="0" max="10000" step="1" placeholder="0" inputmode="numeric">
+				<div class="help-text">{{ctx.Locale.Tr "repo.projects.column.wip_limit_desc"}}</div>
 			</div>
 			<div class="actions">
 				<button type="button" class="ui cancel button">{{ctx.Locale.Tr "settings.cancel"}}</button>

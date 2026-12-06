@@ -392,9 +392,10 @@ type CreateProjectForm struct {
 // EditProjectColumnForm is a form for editing a project column
 type EditProjectColumnForm struct {
 	middleware.FormDefaultValidator
-	Title   string `binding:"Required;MaxSize(100)"`
-	Sorting int8
-	Color   string `binding:"MaxSize(7)"`
+	Title    string `binding:"Required;MaxSize(100)"`
+	Sorting  int8
+	Color    string `binding:"MaxSize(7)"`
+	WIPLimit int    `form:"wip_limit" binding:"Range(0,10000)"`
 }
 
 // CreateMilestoneForm form for creating milestone

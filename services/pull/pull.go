@@ -123,6 +123,9 @@ func NewPullRequest(ctx context.Context, basePerm access_model.Permission, opts 
 		}
 
 		if len(opts.ProjectIDs) > 0 && canAssignProject {
+			if err := issue_service.CheckProjectAssignmentWIP(ctx, issue, opts.ProjectIDs); err != nil {
+				return err
+			}
 			if addedProjectIDs, _, err = issues_model.IssueAssignOrRemoveProject(ctx, issue, issue.Poster, opts.ProjectIDs); err != nil {
 				return err
 			}

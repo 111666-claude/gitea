@@ -4703,6 +4703,12 @@
           "title": {
             "type": "string",
             "x-go-name": "Title"
+          },
+          "wip_limit": {
+            "description": "Maximum number of open cards allowed in the column; 0 (default) means no limit",
+            "format": "int64",
+            "type": "integer",
+            "x-go-name": "WIPLimit"
           }
         },
         "required": [
@@ -6083,6 +6089,12 @@
           "title": {
             "type": "string",
             "x-go-name": "Title"
+          },
+          "wip_limit": {
+            "description": "Maximum number of open cards allowed in the column; 0 clears the limit",
+            "format": "int64",
+            "type": "integer",
+            "x-go-name": "WIPLimit"
           }
         },
         "type": "object",
@@ -9229,6 +9241,12 @@
             "format": "date-time",
             "type": "string",
             "x-go-name": "UpdatedAt"
+          },
+          "wip_limit": {
+            "description": "WIPLimit is the maximum number of open cards from non-archived repositories\nallowed in the column; 0 means no limit.",
+            "format": "int64",
+            "type": "integer",
+            "x-go-name": "WIPLimit"
           }
         },
         "type": "object",

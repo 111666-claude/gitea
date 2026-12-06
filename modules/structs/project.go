@@ -68,13 +68,16 @@ type EditProjectOption struct {
 // ProjectColumn represents a project column (board)
 // swagger:model
 type ProjectColumn struct {
-	ID        int64  `json:"id"`
-	Title     string `json:"title"`
-	Default   bool   `json:"default"`
-	Sorting   int    `json:"sorting"`
-	Color     string `json:"color,omitempty"`
-	ProjectID int64  `json:"project_id"`
-	Creator   *User  `json:"creator,omitempty"`
+	ID      int64  `json:"id"`
+	Title   string `json:"title"`
+	Default bool   `json:"default"`
+	Sorting int    `json:"sorting"`
+	Color   string `json:"color,omitempty"`
+	// WIPLimit is the maximum number of open cards from non-archived repositories
+	// allowed in the column; 0 means no limit.
+	WIPLimit  int   `json:"wip_limit"`
+	ProjectID int64 `json:"project_id"`
+	Creator   *User `json:"creator,omitempty"`
 	// swagger:strfmt date-time
 	CreatedAt time.Time `json:"created_at"`
 	// null only for legacy rows that carry no update timestamp
@@ -89,6 +92,8 @@ type CreateProjectColumnOption struct {
 	Title string `json:"title" binding:"Required"`
 	// Column color in 6-digit hex format, e.g. #FF0000
 	Color string `json:"color,omitempty"`
+	// Maximum number of open cards allowed in the column; 0 (default) means no limit
+	WIPLimit int `json:"wip_limit,omitempty" binding:"Range(0,10000)"`
 }
 
 // EditProjectColumnOption represents options for editing a project column
@@ -99,6 +104,8 @@ type EditProjectColumnOption struct {
 	Color *string `json:"color,omitempty"`
 	// Position of the column within the project, between -128 and 127
 	Sorting *int `json:"sorting,omitempty"`
+	// Maximum number of open cards allowed in the column; 0 clears the limit
+	WIPLimit *int `json:"wip_limit,omitempty" binding:"Range(0,10000)"`
 }
 
 // MoveProjectColumnsOption represents options for reordering a project's columns

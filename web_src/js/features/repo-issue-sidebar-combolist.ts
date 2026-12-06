@@ -118,19 +118,37 @@ export class IssueSidebarComboList {
     return lastResp;
   }
 
-  async updateToBackend(changedValues: Array<string>) {
+  restoreSelection() {
+    const selected = new Set(this.initialValues);
+    for (const elItem of this.elDropdown.querySelectorAll<HTMLElement>('.menu > .item[data-value]')) {
+      elItem.classList.toggle('checked', selected.has(elItem.getAttribute('data-value')!));
+    }
+    this.elComboValue.value = this.initialValues.join(',');
+    this.updateUiList(this.initialValues);
+  }
+
+  async updateToBackend(changedValues: Array<string>): Promise<boolean> {
     this.elIssueSidebar.classList.add('is-loading');
     try {
       const resp = await this.sendRequestToBackend(changedValues);
-      if (!resp) return; // no request sent, no need to reload
+      if (!resp) return true; // no request sent, no need to reload
       if (!resp.ok) {
-        showErrorToast(`Failed to update to backend: ${resp.statusText}`);
-        return;
+        let message = `Failed to update to backend: ${resp.statusText}`;
+        try {
+          const data = await resp.json() as {errorMessage?: string};
+          if (data.errorMessage) message = data.errorMessage;
+        } catch { /* the error response is not JSON */ }
+        showErrorToast(message);
+        this.restoreSelection();
+        return false;
       }
       await this.reloadPagePartially();
+      return true;
     } catch (e) {
       console.error('Failed to update to backend', e);
       showErrorToast(`Failed to update to backend: ${errorMessage(e)}`);
+      this.restoreSelection();
+      return false;
     } finally {
       this.elIssueSidebar.classList.remove('is-loading');
     }
@@ -140,8 +158,13 @@ export class IssueSidebarComboList {
     const changedValues = this.collectCheckedValues();
     if (this.initialValues.join(',') === changedValues.join(',')) return;
     if (!this.updateUrl) this.updateUiList(changedValues);
-    if (this.updateUrl) await this.updateToBackend(changedValues);
-    this.initialValues = changedValues;
+    if (this.updateUrl) {
+      if (await this.updateToBackend(changedValues)) {
+        this.initialValues = changedValues;
+      }
+    } else {
+      this.initialValues = changedValues;
+    }
   }
 
   async onChange() {

@@ -48,6 +48,16 @@ func validateColumnColor(color string) error {
 	return nil
 }
 
+// MaxColumnWIPLimit bounds the optional per-column WIP limit; 0 means unlimited.
+const MaxColumnWIPLimit = 10000
+
+func validateColumnWIPLimit(limit int) error {
+	if limit < 0 || limit > MaxColumnWIPLimit {
+		return util.ErrorWrap(util.ErrUnprocessableContent, "WIP limit must be between 0 and %d", MaxColumnWIPLimit)
+	}
+	return nil
+}
+
 // Column is used to represent column on a project
 type Column struct {
 	ID      int64 `xorm:"pk autoincr"`
@@ -56,10 +66,16 @@ type Column struct {
 	Sorting int8   `xorm:"NOT NULL DEFAULT 0"`
 	Color   string `xorm:"VARCHAR(7)"`
 
+	// WIPLimit caps the number of open cards from non-archived repositories the column may hold.
+	// 0 means no limit; closed issues and archived-repository cards do not count.
+	WIPLimit int `xorm:"wip_limit INT NOT NULL DEFAULT 0"`
+
 	ProjectID int64 `xorm:"INDEX NOT NULL"`
 	CreatorID int64 `xorm:"NOT NULL"`
 
 	NumIssues int64 `xorm:"-"`
+	// NumActiveIssues is the WIP-counted subset of NumIssues (open, non-archived)
+	NumActiveIssues int64 `xorm:"-"`
 
 	CreatedUnix timeutil.TimeStamp `xorm:"INDEX created"`
 	UpdatedUnix timeutil.TimeStamp `xorm:"INDEX updated"`
@@ -146,6 +162,9 @@ const maxProjectColumns = 127
 // NewColumn adds a new project column to a given project
 func NewColumn(ctx context.Context, column *Column) error {
 	if err := validateColumnColor(column.Color); err != nil {
+		return err
+	}
+	if err := validateColumnWIPLimit(column.WIPLimit); err != nil {
 		return err
 	}
 	column.Title = util.EllipsisDisplayString(column.Title, 255)
@@ -242,14 +261,18 @@ func GetColumnByIDAndProjectID(ctx context.Context, columnID, projectID int64) (
 	return column, nil
 }
 
-// UpdateColumn writes the column's title, sorting and color. Callers load the column
-// first, so every field carries a deliberate value, including a sorting of 0.
+// UpdateColumn writes the column's title, sorting, color and WIP limit. Callers load the column
+// first, so every field carries a deliberate value, including a sorting of 0 and a WIP limit of 0
+// (which clears the limit).
 func UpdateColumn(ctx context.Context, column *Column) error {
 	if err := validateColumnColor(column.Color); err != nil {
 		return err
 	}
+	if err := validateColumnWIPLimit(column.WIPLimit); err != nil {
+		return err
+	}
 	column.Title = util.EllipsisDisplayString(column.Title, 255)
-	_, err := db.GetEngine(ctx).ID(column.ID).Cols("title", "sorting", "color").Update(column)
+	_, err := db.GetEngine(ctx).ID(column.ID).Cols("title", "sorting", "color", "wip_limit").Update(column)
 	return err
 }
 

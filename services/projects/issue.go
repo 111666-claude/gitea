@@ -160,6 +160,12 @@ func moveIssuesOnProjectColumn(ctx context.Context, doer *user_model.User, colum
 		return nil, ErrIssueNotInProject
 	}
 
+	// Same transaction as the UPDATE below; the project lock serializes concurrent
+	// drags so a WIP-limited column can never accept more than its limit.
+	if err := project_model.CheckColumnWIPLimit(ctx, column, issueIDs); err != nil {
+		return nil, err
+	}
+
 	issues, err := issues_model.GetIssuesByIDs(ctx, issueIDs)
 	if err != nil {
 		return nil, err

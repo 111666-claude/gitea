@@ -168,6 +168,7 @@ func toProjectColumn(ctx context.Context, column *project_model.Column, doer *us
 		Default:   column.Default,
 		Sorting:   int(column.Sorting),
 		Color:     column.Color,
+		WIPLimit:  column.WIPLimit,
 		ProjectID: column.ProjectID,
 		CreatedAt: column.CreatedUnix.AsTime(),
 		UpdatedAt: timeStampPtr(column.UpdatedUnix),

@@ -4,7 +4,6 @@
 package repo
 
 import (
-	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -17,12 +16,10 @@ import (
 	"gitea.dev/models/renderhelper"
 	repo_model "gitea.dev/models/repo"
 	"gitea.dev/models/unit"
-	"gitea.dev/modules/log"
 	"gitea.dev/modules/markup/markdown"
 	"gitea.dev/modules/optional"
 	"gitea.dev/modules/setting"
 	"gitea.dev/modules/templates"
-	"gitea.dev/modules/util"
 	"gitea.dev/modules/web"
 	"gitea.dev/routers/web/shared/issue"
 	project_shared "gitea.dev/routers/web/shared/project"
@@ -324,6 +321,17 @@ func ViewProject(ctx *context.Context) {
 	for _, column := range columns {
 		column.NumIssues = int64(len(issuesMap[column.ID]))
 	}
+	activeCounts, err := project_model.GetActiveColumnIssueCounts(ctx, project.ID)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	for _, column := range columns {
+		column.NumActiveIssues = activeCounts[column.ID]
+		if column.Default { // legacy rows carry project_board_id=0
+			column.NumActiveIssues += activeCounts[0]
+		}
+	}
 
 	if project.CardType != project_model.CardTypeTextOnly {
 		issuesAttachmentMap := make(map[int64][]*repo_model.Attachment)
@@ -437,20 +445,10 @@ func UpdateIssueProject(ctx *context.Context) {
 	}
 
 	projectIDs := ctx.FormStringInt64s("id")
-	var failedIssues []int64
-	for _, issue := range issues {
-		if err := issue_service.AssignOrRemoveProjects(ctx, issue, ctx.Doer, projectIDs); err != nil {
-			if errors.Is(err, util.ErrPermissionDenied) {
-				failedIssues = append(failedIssues, issue.ID)
-				continue
-			}
-			ctx.ServerErrorAuto(err)
-			return
-		}
-	}
-
-	if len(failedIssues) > 0 {
-		log.Warn("Failed to assign projects to %d issues due to permission denied: %v", len(failedIssues), failedIssues)
+	// one transaction for the whole batch: a WIP limit overflow rejects every issue together
+	if err := issue_service.AssignProjectsToIssues(ctx, ctx.Doer, issues, projectIDs); err != nil {
+		ctx.JSONErrorAuto(err)
+		return
 	}
 
 	ctx.JSONOK()
@@ -485,7 +483,7 @@ func UpdateIssueProjectColumn(ctx *context.Context) {
 	}
 
 	if err := project_service.MoveIssueToColumn(ctx, ctx.Doer, issue, column, optional.None[int64]()); err != nil {
-		ctx.ServerErrorAuto(err)
+		ctx.JSONErrorAuto(err)
 		return
 	}
 

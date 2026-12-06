@@ -27554,6 +27554,12 @@
         "title": {
           "type": "string",
           "x-go-name": "Title"
+        },
+        "wip_limit": {
+          "description": "Maximum number of open cards allowed in the column; 0 (default) means no limit",
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "WIPLimit"
         }
       },
       "x-go-package": "gitea.dev/modules/structs"
@@ -28961,6 +28967,12 @@
         "title": {
           "type": "string",
           "x-go-name": "Title"
+        },
+        "wip_limit": {
+          "description": "Maximum number of open cards allowed in the column; 0 clears the limit",
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "WIPLimit"
         }
       },
       "x-go-package": "gitea.dev/modules/structs"
@@ -32085,6 +32097,12 @@
           "type": "string",
           "format": "date-time",
           "x-go-name": "UpdatedAt"
+        },
+        "wip_limit": {
+          "description": "WIPLimit is the maximum number of open cards from non-archived repositories\nallowed in the column; 0 means no limit.",
+          "type": "integer",
+          "format": "int64",
+          "x-go-name": "WIPLimit"
         }
       },
       "x-go-package": "gitea.dev/modules/structs"

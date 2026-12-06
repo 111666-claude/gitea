@@ -4,6 +4,7 @@
 package shared
 
 import (
+	"fmt"
 	"math"
 	"net/http"
 
@@ -933,6 +934,7 @@ func CreateProjectColumn(ctx *context.APIContext) {
 	column := &project_model.Column{
 		Title:     form.Title,
 		Color:     form.Color,
+		WIPLimit:  form.WIPLimit,
 		ProjectID: project.ID,
 		CreatorID: ctx.Doer.ID,
 	}
@@ -1162,6 +1164,13 @@ func EditProjectColumn(ctx *context.APIContext) {
 			return
 		}
 		column.Sorting = int8(*form.Sorting)
+	}
+	if form.WIPLimit != nil {
+		if *form.WIPLimit < 0 || *form.WIPLimit > project_model.MaxColumnWIPLimit {
+			ctx.APIError(http.StatusUnprocessableEntity, fmt.Sprintf("wip_limit must be between 0 and %d", project_model.MaxColumnWIPLimit))
+			return
+		}
+		column.WIPLimit = *form.WIPLimit
 	}
 
 	if err := project_model.UpdateColumn(ctx, column); err != nil {

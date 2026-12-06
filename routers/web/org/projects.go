@@ -355,6 +355,17 @@ func ViewProject(ctx *context.Context) {
 	for _, column := range columns {
 		column.NumIssues = int64(len(issuesMap[column.ID]))
 	}
+	activeCounts, err := project_model.GetActiveColumnIssueCounts(ctx, project.ID)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	for _, column := range columns {
+		column.NumActiveIssues = activeCounts[column.ID]
+		if column.Default { // legacy rows carry project_board_id=0
+			column.NumActiveIssues += activeCounts[0]
+		}
+	}
 
 	if project.CardType != project_model.CardTypeTextOnly {
 		issuesAttachmentMap := make(map[int64][]*repo_model.Attachment)
