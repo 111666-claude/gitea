@@ -26,6 +26,10 @@ import (
 
 var ErrBranchIsProtected = util.ErrorWrap(util.ErrPermissionDenied, "branch is protected")
 
+// ErrProtectedBranchVersionConflict is returned when a protection rule update loses
+// the optimistic version race against a concurrent edit.
+var ErrProtectedBranchVersionConflict = util.ErrorWrap(util.ErrAlreadyExist, "branch protection rule was modified concurrently; reload and try again")
+
 // ProtectedBranch struct
 type ProtectedBranch struct {
 	ID                    int64                  `xorm:"pk autoincr"`
@@ -33,6 +37,7 @@ type ProtectedBranch struct {
 	Repo                  *repo_model.Repository `xorm:"-"`
 	RuleName              string                 `xorm:"'branch_name' UNIQUE(s)"` // a branch name or a glob match to branch name
 	Priority              int64                  `xorm:"NOT NULL DEFAULT 0"`
+	Version               int64                  `xorm:"NOT NULL DEFAULT 0"` // optimistic lock for concurrent rule edits
 	globRule              glob.Glob              `xorm:"-"`
 	isPlainName           bool                   `xorm:"-"`
 	ProtectedBranchConfig `xorm:"'config' JSON LONGTEXT"`
@@ -574,15 +579,28 @@ func UpdateProtectBranch(ctx context.Context, repo *repo_model.Repository, prote
 			protectBranch.Priority = lowestPrio + 1
 		}
 
+		protectBranch.Version = 1
 		if _, err = db.GetEngine(ctx).Insert(protectBranch); err != nil {
-			return fmt.Errorf("Insert: %v", err)
+			return fmt.Errorf("Insert: %w", err)
 		}
 		return nil
 	}
 
-	// update the rule
-	if _, err = db.GetEngine(ctx).ID(protectBranch.ID).AllCols().Update(protectBranch); err != nil {
-		return fmt.Errorf("Update: %v", err)
+	// Update the rule with an optimistic version condition so concurrent edits
+	// cannot silently overwrite each other. The loaded struct carries the current
+	// version; the conditional UPDATE advances it.
+	currentVersion := protectBranch.Version
+	protectBranch.Version = currentVersion + 1
+	affected, err := db.GetEngine(ctx).
+		ID(protectBranch.ID).
+		Where("repo_id = ? AND version = ?", protectBranch.RepoID, currentVersion).
+		AllCols().
+		Update(protectBranch)
+	if err != nil {
+		return fmt.Errorf("UpdateProtectBranch: %w", err)
+	}
+	if affected == 0 {
+		return ErrProtectedBranchVersionConflict
 	}
 
 	return nil

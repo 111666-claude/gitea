@@ -1,0 +1,134 @@
+{{template "repo/settings/layout_head" (dict "pageClass" "repository settings edit")}}
+	<div class="repo-setting-content">
+		<h4 class="ui top attached header">
+			{{ctx.Locale.Tr "repo.settings.maintenance_windows.title"}}
+		</h4>
+		<div class="ui attached segment">
+			<p>{{ctx.Locale.Tr "repo.settings.maintenance_windows.desc"}}</p>
+		</div>
+
+		<h4 class="ui top attached header">{{ctx.Locale.Tr "repo.settings.maintenance_windows.new"}}</h4>
+		<div class="ui attached segment">
+			<form class="ui form" method="post" action="{{$.Repository.Link}}/settings/branches/maintenance/start">
+				<div class="fields">
+					<div class="eight wide field">
+						<label for="mw-branch">{{ctx.Locale.Tr "repo.settings.maintenance_windows.branch"}}</label>
+						<input id="mw-branch" name="branch_name" list="mw-branch-list" required maxlength="255" placeholder="{{$.Repository.DefaultBranch}}">
+						<datalist id="mw-branch-list">
+							{{range .Branches}}<option value="{{.}}">{{end}}
+						</datalist>
+					</div>
+					<div class="four wide field">
+						<label for="mw-start">{{ctx.Locale.Tr "repo.settings.maintenance_windows.start_at"}}</label>
+						<input id="mw-start" type="datetime-local" name="start_at">
+					</div>
+					<div class="four wide field">
+						<label for="mw-end">{{ctx.Locale.Tr "repo.settings.maintenance_windows.end_at"}} <span class="tw-text-red">*</span></label>
+						<input id="mw-end" type="datetime-local" name="end_at" required>
+					</div>
+				</div>
+				<div class="field">
+					<label for="mw-users">{{ctx.Locale.Tr "repo.settings.maintenance_windows.allowed_users"}}</label>
+					<input id="mw-users" name="allowed_users" placeholder="user1, user2">
+					<div class="help">{{ctx.Locale.Tr "repo.settings.maintenance_windows.allowed_users_help"}}</div>
+				</div>
+				<div class="field">
+					<label for="mw-note">{{ctx.Locale.Tr "repo.settings.maintenance_windows.note"}}</label>
+					<input id="mw-note" name="note" maxlength="255">
+				</div>
+				<button type="submit" class="ui primary button">{{ctx.Locale.Tr "repo.settings.maintenance_windows.start_button"}}</button>
+			</form>
+		</div>
+
+		<h4 class="ui top attached header">{{ctx.Locale.Tr "repo.settings.maintenance_windows.current"}}</h4>
+		<div class="ui attached segment">
+			{{range .Windows}}
+				<div class="ui segment tw-mb-4" data-window="{{.BranchName}}">
+					<div class="flex-text-block tw-mb-2">
+						<div class="ui basic label">{{.BranchName}}</div>
+						{{if eq (printf "%s" .Status) "active"}}
+							<div class="ui red label">{{.StatusLabel}}</div>
+						{{else if eq (printf "%s" .Status) "stopped"}}
+							<div class="ui grey label">{{.StatusLabel}}</div>
+						{{else}}
+							<div class="ui blue label">{{.StatusLabel}}</div>
+						{{end}}
+						<div class="text grey tw-text-sm">
+							{{ctx.Locale.Tr "repo.settings.maintenance_windows.range"}}:
+							{{.StartUnix.AsTime.Format "2006-01-02 15:04"}} → {{.EndUnix.AsTime.Format "2006-01-02 15:04"}}
+							<span class="tw-ml-2">{{ctx.Locale.Tr "repo.settings.maintenance_windows.version"}}: {{.Version}}</span>
+						</div>
+					</div>
+					<div class="tw-mb-2">
+						<strong>{{ctx.Locale.Tr "repo.settings.maintenance_windows.allowed"}}:</strong>
+						{{if .AllowedUsers}}
+							{{range .AllowedUsers}}<span class="ui basic label">{{.Name}}</span>{{end}}
+						{{else}}
+							<span class="text grey">{{ctx.Locale.Tr "repo.settings.maintenance_windows.none"}}</span>
+						{{end}}
+						{{if .Note}}<div class="text grey tw-mt-1">{{.Note}}</div>{{end}}
+					</div>
+					{{if eq (printf "%s" .Status) "active"}}
+						<form class="ui form tw-mb-2" method="post" action="{{$.Repository.Link}}/settings/branches/maintenance/update">
+							<input type="hidden" name="branch_name" value="{{.BranchName}}">
+							<input type="hidden" name="version" value="{{.Version}}">
+							<div class="fields">
+								<div class="six wide field">
+									<label>{{ctx.Locale.Tr "repo.settings.maintenance_windows.end_at"}}</label>
+									<input type="datetime-local" name="end_at" value="{{.EndInput}}" required>
+								</div>
+								<div class="six wide field">
+									<label>{{ctx.Locale.Tr "repo.settings.maintenance_windows.allowed_users"}}</label>
+									<input name="allowed_users" value="{{.AllowedNames}}">
+								</div>
+								<div class="four wide field">
+									<label>{{ctx.Locale.Tr "repo.settings.maintenance_windows.note"}}</label>
+									<input name="note" value="{{.Note}}" maxlength="255">
+								</div>
+							</div>
+							<button type="submit" class="ui tiny primary button">{{ctx.Locale.Tr "repo.settings.maintenance_windows.update_button"}}</button>
+						</form>
+						<form class="ui form" method="post" action="{{$.Repository.Link}}/settings/branches/maintenance/stop">
+							<input type="hidden" name="branch_name" value="{{.BranchName}}">
+							<input type="hidden" name="version" value="{{.Version}}">
+							<button type="submit" class="ui tiny red button">{{ctx.Locale.Tr "repo.settings.maintenance_windows.stop_button"}}</button>
+						</form>
+					{{end}}
+				</div>
+			{{else}}
+				<div class="ui text-center">{{ctx.Locale.Tr "repo.settings.maintenance_windows.empty"}}</div>
+			{{end}}
+		</div>
+
+		<h4 class="ui top attached header">{{ctx.Locale.Tr "repo.settings.maintenance_windows.history"}}</h4>
+		<div class="ui attached segment tw-p-0">
+			<table class="ui very basic table">
+				<thead>
+					<tr>
+						<th>{{ctx.Locale.Tr "repo.settings.maintenance_windows.time"}}</th>
+						<th>{{ctx.Locale.Tr "repo.settings.maintenance_windows.branch"}}</th>
+						<th>{{ctx.Locale.Tr "repo.settings.maintenance_windows.action"}}</th>
+						<th>{{ctx.Locale.Tr "repo.settings.maintenance_windows.actor"}}</th>
+						<th>{{ctx.Locale.Tr "repo.settings.maintenance_windows.version"}}</th>
+						<th>{{ctx.Locale.Tr "repo.settings.maintenance_windows.message"}}</th>
+					</tr>
+				</thead>
+				<tbody>
+					{{range .Events}}
+						<tr>
+							<td>{{.CreatedUnix.AsTime.Format "2006-01-02 15:04:05"}}</td>
+							<td><span class="ui basic label">{{.BranchName}}</span></td>
+							<td>{{.ActionLabel}}</td>
+							<td>{{.ActorName}}</td>
+							<td>{{.Version}}</td>
+							<td class="text grey">{{.Message}}</td>
+						</tr>
+					{{else}}
+						<tr><td colspan="6" class="ui text-center">{{ctx.Locale.Tr "repo.settings.maintenance_windows.no_events"}}</td></tr>
+					{{end}}
+				</tbody>
+			</table>
+		</div>
+	</div>
+
+{{template "repo/settings/layout_footer" .}}

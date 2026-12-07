@@ -1049,6 +1049,8 @@ func MergePullRequest(ctx *context.Context) {
 			}
 		case errors.Is(err, pull_service.ErrNoPermissionToMerge):
 			ctx.JSONError(ctx.Tr("repo.pulls.no_merge_access"))
+		case errors.Is(err, git_model.ErrBranchInMaintenanceWindow):
+			ctx.JSONError(err.Error())
 		case errors.Is(err, pull_service.ErrHasMerged):
 			ctx.JSONError(ctx.Tr("repo.pulls.has_merged"))
 		case errors.Is(err, pull_service.ErrIsWorkInProgress):

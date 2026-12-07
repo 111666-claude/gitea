@@ -1188,6 +1188,11 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 				Post(context.RepoMustNotBeArchived(), repo_setting.SettingsProtectedBranchPost)
 			m.Post("/{id}/delete", repo_setting.DeleteProtectedBranchRulePost)
 			m.Post("/priority", context.RepoMustNotBeArchived(), repo_setting.UpdateBranchProtectionPriories)
+
+			m.Get("/maintenance", repo_setting.MaintenanceWindows)
+			m.Post("/maintenance/start", web.Bind[*forms.MaintenanceWindowForm](), context.RepoMustNotBeArchived(), repo_setting.MaintenanceWindowStartPost)
+			m.Post("/maintenance/update", web.Bind[*forms.MaintenanceWindowForm](), context.RepoMustNotBeArchived(), repo_setting.MaintenanceWindowUpdatePost)
+			m.Post("/maintenance/stop", web.Bind[*forms.MaintenanceWindowForm](), context.RepoMustNotBeArchived(), repo_setting.MaintenanceWindowStopPost)
 		})
 
 		m.Group("/tags", func() {

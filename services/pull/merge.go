@@ -37,6 +37,7 @@ import (
 	"gitea.dev/modules/templates/vars"
 	"gitea.dev/modules/timeutil"
 	"gitea.dev/modules/util"
+	"gitea.dev/services/branchmaintenance"
 	issue_service "gitea.dev/services/issue"
 	notify_service "gitea.dev/services/notify"
 )
@@ -300,7 +301,13 @@ func Merge(outerCtx context.Context, prID int64, doer *user_model.User, mergeSty
 		}
 		if err := pr.LoadBaseRepo(ctx); err != nil {
 			return fmt.Errorf("unable to load base repo: %w", err)
-		} else if err := pr.LoadHeadRepo(ctx); err != nil {
+		}
+		// Defense in depth: CheckPullMergeable runs the same gate for web/API,
+		// but queue and auto-merge paths can reach Merge directly.
+		if err := branchmaintenance.CheckWriteAllowed(ctx, pr.BaseRepoID, pr.BaseBranch, doer); err != nil {
+			return err
+		}
+		if err := pr.LoadHeadRepo(ctx); err != nil {
 			return fmt.Errorf("unable to load head repo: %w", err)
 		} else if err := pr.LoadIssue(ctx); err != nil {
 			return fmt.Errorf("unable to load issue: %w", err)
@@ -679,6 +686,11 @@ func isUserAllowedToMergeInRepoBranch(ctx context.Context, repoID int64, branch 
 
 	pb, err := git_model.GetFirstMatchProtectedBranchRule(ctx, repoID, branch)
 	if err != nil {
+		return false, err
+	}
+
+	// A maintenance window freezes merge writes too; only designated maintainers pass.
+	if err := branchmaintenance.CheckWriteAllowed(ctx, repoID, branch, user); err != nil {
 		return false, err
 	}
 

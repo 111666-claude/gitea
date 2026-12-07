@@ -198,6 +198,18 @@ type ProtectBranchForm struct {
 	MergeQueueCheckResponseTimeoutMinutes  int
 }
 
+// MaintenanceWindowForm is the create/update/stop form for a branch maintenance window.
+// All times are submitted as datetime-local strings in the server's local timezone.
+type MaintenanceWindowForm struct {
+	middleware.FormDefaultValidator
+	BranchName   string `binding:"Required;MaxSize(255)"`
+	Version      int64
+	StartAt      string
+	EndAt        string `binding:"Required"`
+	AllowedUsers string // comma-separated usernames of explicit maintainers
+	Note         string `binding:"MaxSize(255)"`
+}
+
 // WebhookForm form for changing web hook
 type WebhookForm struct {
 	middleware.FormDefaultValidator

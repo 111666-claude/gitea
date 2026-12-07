@@ -14,6 +14,7 @@ import (
 	"gitea.dev/modules/git/gitcmd"
 	"gitea.dev/modules/setting"
 	"gitea.dev/services/auth"
+	"gitea.dev/services/branchmaintenance"
 	"gitea.dev/services/mergequeue"
 	"gitea.dev/services/migrations"
 	mirror_service "gitea.dev/services/mirror"
@@ -181,5 +182,19 @@ func initBasicTasks() {
 		Enabled: true, Schedule: "@every 1m",
 	}, func(ctx context.Context, _user *user_model.User, _cfg *BaseConfig) error {
 		return mergequeue.CheckAllQueues(ctx)
+	})
+	registerBranchMaintenanceExpiry()
+}
+
+// registerBranchMaintenanceExpiry flips due maintenance windows to expired so the
+// persisted state and audit trail match the time-based enforcement.
+func registerBranchMaintenanceExpiry() {
+	RegisterTaskFatal("branch_maintenance_window_expire", &BaseConfig{
+		Enabled:    true,
+		RunAtStart: false,
+		Schedule:   "@every 1m",
+	}, func(ctx context.Context, _ *user_model.User, _ *BaseConfig) error {
+		_, err := branchmaintenance.ExpireDueWindows(ctx)
+		return err
 	})
 }

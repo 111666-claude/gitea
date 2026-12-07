@@ -838,6 +838,8 @@ func checkPullMergeable(ctx *context.APIContext, pr *issues_model.PullRequest, c
 		ctx.APIErrorNotFound()
 	case errors.Is(err, pull_service.ErrNoPermissionToMerge):
 		ctx.APIError(http.StatusMethodNotAllowed, "User not allowed to merge PR")
+	case errors.Is(err, git_model.ErrBranchInMaintenanceWindow):
+		ctx.APIError(http.StatusForbidden, err.Error())
 	case errors.Is(err, pull_service.ErrHasMerged):
 		ctx.APIError(http.StatusMethodNotAllowed, "The PR is already merged")
 	case errors.Is(err, pull_service.ErrIsWorkInProgress):

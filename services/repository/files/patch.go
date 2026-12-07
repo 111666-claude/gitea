@@ -18,6 +18,7 @@ import (
 	"gitea.dev/modules/structs"
 	"gitea.dev/modules/util"
 	asymkey_service "gitea.dev/services/asymkey"
+	"gitea.dev/services/branchmaintenance"
 )
 
 // ErrUserCannotCommit represents "UserCannotCommit" kind of error.
@@ -83,6 +84,9 @@ func (opts *ApplyDiffPatchOptions) Validate(ctx context.Context, repo *repo_mode
 			}
 		}
 	} else {
+		if err := branchmaintenance.CheckWriteAllowed(ctx, repo.ID, opts.OldBranch, doer); err != nil {
+			return err
+		}
 		protectedBranch, err := git_model.GetFirstMatchProtectedBranchRule(ctx, repo.ID, opts.OldBranch)
 		if err != nil {
 			return err

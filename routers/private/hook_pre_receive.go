@@ -18,6 +18,7 @@ import (
 	"gitea.dev/modules/util"
 	"gitea.dev/modules/web"
 	"gitea.dev/services/agit"
+	"gitea.dev/services/branchmaintenance"
 	gitea_context "gitea.dev/services/context"
 	pull_service "gitea.dev/services/pull"
 )
@@ -121,6 +122,16 @@ func preReceiveBranch(ctx *preReceiveContext, oldCommitID, newCommitID string, r
 	emptyID := ctx.Repo.GetObjectFormat().EmptyObjectID().String()
 	isDeletingBranch := newCommitID == emptyID
 	isUpdate := oldCommitID != emptyID
+
+	// A maintenance window is an additional freeze gate for the concrete branch;
+	// it applies to direct pushes and to merge pushes alike. Wiki branches are separate.
+	if !ctx.opts.IsWiki {
+		if err := branchmaintenance.CheckWriteAllowed(ctx, repo.ID, branchName, ctx.Doer); err != nil {
+			ctx.PrivateUserErrorf(http.StatusForbidden, "%s", err.Error())
+			return
+		}
+	}
+
 	if !ctx.opts.IsWiki {
 		if owned, err := pull_model.IsMergeQueueRef(ctx, repo.ID, refFullName); err != nil {
 			ctx.PrivateInternalErrorf("Unable to check merge queue ref: %v", err)

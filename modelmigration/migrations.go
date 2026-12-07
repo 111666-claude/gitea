@@ -32,8 +32,8 @@ import (
 	"gitea.dev/modelmigration/v1_7"
 	"gitea.dev/modelmigration/v1_8"
 	"gitea.dev/modelmigration/v1_9"
-	"gitea.dev/modelmigration/v28"
-	"gitea.dev/modelmigration/v29"
+	v28 "gitea.dev/modelmigration/v28"
+	v29 "gitea.dev/modelmigration/v29"
 	"gitea.dev/modules/git"
 	"gitea.dev/modules/log"
 	"gitea.dev/modules/setting"
@@ -451,6 +451,7 @@ func prepareMigrationTasks() []*migration {
 		newMigration(372, "Add workflow_ref to action_run", v29.AddWorkflowRefToActionRun),
 		newMigration(373, "Repair Debian and RPM signing keys rejected by Sequoia", v29.RepairPackageSigningKeys),
 		newMigration(374, "Add pull_merge_queue_entry table", v29.AddPullMergeQueueEntryTable),
+		newMigration(375, "Add branch maintenance window tables and protected_branch.version", v29.AddBranchMaintenanceWindow),
 	}
 	return preparedMigrations
 }

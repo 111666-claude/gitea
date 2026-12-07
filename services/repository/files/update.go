@@ -25,6 +25,7 @@ import (
 	"gitea.dev/modules/util"
 	"gitea.dev/routers/api/v1/utils"
 	asymkey_service "gitea.dev/services/asymkey"
+	"gitea.dev/services/branchmaintenance"
 	pull_service "gitea.dev/services/pull"
 	repo_service "gitea.dev/services/repository"
 )
@@ -656,6 +657,9 @@ func writeRepoObjectForRename(ctx context.Context, t *TemporaryUploadRepository,
 
 // VerifyBranchProtection verify the branch protection for modifying the given treePath on the given branch
 func VerifyBranchProtection(ctx context.Context, repo *repo_model.Repository, gitRepo *git.Repository, doer *user_model.User, branchName string, treePaths []string) error {
+	if err := branchmaintenance.CheckWriteAllowed(ctx, repo.ID, branchName, doer); err != nil {
+		return err
+	}
 	protectedBranch, err := git_model.GetFirstMatchProtectedBranchRule(ctx, repo.ID, branchName)
 	if err != nil {
 		return err
