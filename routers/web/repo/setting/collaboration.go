@@ -16,6 +16,7 @@ import (
 	user_model "gitea.dev/models/user"
 	"gitea.dev/modules/log"
 	"gitea.dev/modules/setting"
+	"gitea.dev/routers/common"
 	"gitea.dev/services/context"
 	"gitea.dev/services/mailer"
 	repo_service "gitea.dev/services/repository"
@@ -99,7 +100,14 @@ func CollaborationPost(ctx *context.Context) {
 		}
 	}
 
-	if err = repo_service.AddOrUpdateCollaborator(ctx, ctx.Repo.Repository, u, perm.AccessModeWrite); err != nil {
+	expiresTS, err := common.ParseCollaboratorExpiry(ctx.FormString("expires_at"))
+	if err != nil {
+		ctx.Flash.Error(ctx.Tr("repo.settings.collaboration.expiry_invalid"))
+		ctx.Redirect(setting.AppSubURL + ctx.Req.URL.EscapedPath())
+		return
+	}
+
+	if err = repo_service.AddOrUpdateCollaboratorWithExpiry(ctx, ctx.Repo.Repository, u, perm.AccessModeWrite, &expiresTS); err != nil {
 		if errors.Is(err, user_model.ErrBlockedUser) {
 			ctx.Flash.Error(ctx.Tr("repo.settings.add_collaborator.blocked_user"))
 			ctx.Redirect(ctx.Repo.RepoLink + "/settings/collaboration")
@@ -115,6 +123,40 @@ func CollaborationPost(ctx *context.Context) {
 
 	ctx.Flash.Success(ctx.Tr("repo.settings.add_collaborator_success"))
 	ctx.Redirect(setting.AppSubURL + ctx.Req.URL.EscapedPath())
+}
+
+// ChangeCollaborationExpiry updates the optional end time of a direct collaborator grant.
+func ChangeCollaborationExpiry(ctx *context.Context) {
+	u, err := user_model.GetUserByID(ctx, ctx.FormInt64("uid"))
+	if err != nil {
+		ctx.Status(http.StatusBadRequest)
+		return
+	}
+
+	expiresTS, err := common.ParseCollaboratorExpiry(ctx.FormString("expires_at"))
+	if err != nil {
+		ctx.Flash.Error(ctx.Tr("repo.settings.collaboration.expiry_invalid"))
+		ctx.Redirect(ctx.Repo.RepoLink + "/settings/collaboration")
+		return
+	}
+
+	collaboration, err := repo_model.GetCollaboration(ctx, ctx.Repo.Repository.ID, u.ID)
+	if err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+	if collaboration == nil {
+		ctx.NotFound()
+		return
+	}
+
+	if err := repo_service.AddOrUpdateCollaboratorWithExpiry(ctx, ctx.Repo.Repository, u, collaboration.Mode, &expiresTS); err != nil {
+		ctx.ServerErrorAuto(err)
+		return
+	}
+
+	ctx.Flash.Success(ctx.Tr("repo.settings.collaboration.expiry_updated"))
+	ctx.Redirect(ctx.Repo.RepoLink + "/settings/collaboration")
 }
 
 // ChangeCollaborationAccessMode response for changing access of a collaboration

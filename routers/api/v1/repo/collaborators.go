@@ -14,8 +14,10 @@ import (
 	repo_model "gitea.dev/models/repo"
 	user_model "gitea.dev/models/user"
 	api "gitea.dev/modules/structs"
+	"gitea.dev/modules/timeutil"
 	"gitea.dev/modules/web"
 	"gitea.dev/routers/api/v1/utils"
+	"gitea.dev/routers/common"
 	"gitea.dev/services/context"
 	"gitea.dev/services/convert"
 	issue_service "gitea.dev/services/issue"
@@ -178,7 +180,23 @@ func AddOrUpdateCollaborator(ctx *context.APIContext) {
 		p = perm.ParseAccessMode(string(*form.Permission), perm.AccessModeRead, perm.AccessModeWrite, perm.AccessModeAdmin)
 	}
 
-	if err := repo_service.AddOrUpdateCollaborator(ctx, ctx.Repo.Repository, collaborator, p); err != nil {
+	var expiresUnix *timeutil.TimeStamp
+	if form.ExpiresAt.Has() {
+		expiresAt := form.ExpiresAt.Value()
+		if expiresAt == nil || strings.TrimSpace(*expiresAt) == "" {
+			zero := timeutil.TimeStamp(0)
+			expiresUnix = &zero
+		} else {
+			expiresTS, err := common.ParseCollaboratorExpiry(*expiresAt)
+			if err != nil {
+				ctx.APIError(http.StatusUnprocessableEntity, err.Error())
+				return
+			}
+			expiresUnix = &expiresTS
+		}
+	}
+
+	if err := repo_service.AddOrUpdateCollaboratorWithExpiry(ctx, ctx.Repo.Repository, collaborator, p, expiresUnix); err != nil {
 		if errors.Is(err, user_model.ErrBlockedUser) {
 			ctx.APIError(http.StatusForbidden, err.Error())
 		} else {
@@ -287,7 +305,16 @@ func GetRepoPermissions(ctx *context.APIContext) {
 		return
 	}
 
-	ctx.JSON(http.StatusOK, convert.ToUserAndPermission(ctx, collaborator, ctx.ContextUser, permission.AccessMode))
+	resp := convert.ToUserAndPermission(ctx, collaborator, ctx.ContextUser, permission.AccessMode)
+	if collaboration, err := repo_model.GetCollaboration(ctx, ctx.Repo.Repository.ID, collaborator.ID); err != nil {
+		ctx.APIErrorInternal(err)
+		return
+	} else if collaboration != nil && collaboration.ExpiredUnix > 0 {
+		expiresAt := collaboration.ExpiredUnix.AsTime()
+		resp.ExpiresAt = &expiresAt
+	}
+
+	ctx.JSON(http.StatusOK, resp)
 }
 
 // GetReviewers return all users that can be requested to review in this repo

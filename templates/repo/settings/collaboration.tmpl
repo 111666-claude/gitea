@@ -15,6 +15,26 @@
 							<div class="item-title">
 								{{template "shared/user/name" .}}
 							</div>
+							<div class="item-body tw-flex tw-flex-wrap tw-items-center tw-gap-x-2 tw-text-small">
+								{{if .Collaboration.ExpiredUnix.IsZero}}
+									<span class="tw-text-grey">{{svg "octicon-clock" 14}} {{ctx.Locale.Tr "repo.settings.collaboration.expires_never"}}</span>
+								{{else if .Collaboration.IsExpired}}
+									<span class="tw-text-red tw-font-semibold">{{svg "octicon-clock" 14}} {{ctx.Locale.Tr "repo.settings.collaboration.expired"}}</span>
+									<span class="tw-text-grey">{{DateUtils.FullTime .Collaboration.ExpiredUnix}}</span>
+								{{else}}
+									<span class="tw-text-green">{{svg "octicon-clock" 14}} {{ctx.Locale.Tr "repo.settings.collaboration.expires_at"}}</span>
+									<span>{{DateUtils.FullTime .Collaboration.ExpiredUnix}}</span>
+								{{end}}
+							</div>
+							<form class="ui form tw-mt-1" method="post" action="{{$.Link}}/expiry">
+								<input type="hidden" name="uid" value="{{.ID}}">
+								<div class="flex-text-block tw-gap-2">
+									<input class="input" type="datetime-local" name="expires_at"
+										value="{{if not .Collaboration.ExpiredUnix.IsZero}}{{.Collaboration.ExpiredUnix.AsTime.Format "2006-01-02T15:04"}}{{end}}"
+										aria-label="{{ctx.Locale.Tr "repo.settings.collaboration.expires_at"}}">
+									<button class="ui tiny button" type="submit">{{ctx.Locale.Tr "repo.settings.collaboration.save_expiry"}}</button>
+								</div>
+							</form>
 						</div>
 						<div class="item-trailing">
 							<div class="flex-text-block">
@@ -39,10 +59,13 @@
 		</div>
 		{{end}}
 		<div class="ui bottom attached segment">
-			<form class="ui form flex-text-block" id="repo-collab-form" action="{{.Link}}" method="post">
-				<div id="search-user-box" class="ui search input">
+			<form class="ui form flex-text-block tw-flex-wrap" id="repo-collab-form" action="{{.Link}}" method="post">
+				<div id="search-user-box" class="ui search input tw-flex-1">
 					<input class="prompt" name="collaborator" placeholder="{{ctx.Locale.Tr "search.user_kind"}}" autocomplete="off" autofocus required>
 				</div>
+				<input class="input" type="datetime-local" name="expires_at"
+					aria-label="{{ctx.Locale.Tr "repo.settings.collaboration.expires_at"}}"
+					data-tooltip-content="{{ctx.Locale.Tr "repo.settings.collaboration.expires_at_help"}}">
 				<button type="submit" class="ui primary button">{{ctx.Locale.Tr "repo.settings.add_collaborator"}}</button>
 			</form>
 		</div>

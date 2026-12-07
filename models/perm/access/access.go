@@ -33,42 +33,17 @@ func init() {
 	db.RegisterModel(new(Access))
 }
 
-// modeByOwnerAndAccess returns the access mode of a user to a repository,
-// considering: the repository's owner (visibility and doer restriction), any explicit "access" records.
-func modeByOwnerAndAccess(ctx context.Context, user *user_model.User, repo *repo_model.Repository) (perm.AccessMode, error) {
+// visibilityDefaultAccessMode returns the access mode every user gets from the
+// repository's visibility alone, before explicit collaborator or team grants.
+// The repository owner must already be loaded.
+func visibilityDefaultAccessMode(user *user_model.User, repo *repo_model.Repository) perm.AccessMode {
 	mode := perm.AccessModeNone
-	var userID int64
-	restricted := false
-
-	if user != nil {
-		userID = user.ID
-		restricted = user.IsRestricted
-	}
-
-	if err := repo.LoadOwner(ctx); err != nil {
-		return mode, err
-	}
-
+	restricted := user != nil && user.IsRestricted
 	repoIsFullyPublic := !setting.Service.RequireSignInViewStrict && repo.Owner.Visibility == structs.VisibleTypePublic && !repo.IsPrivate
 	if (restricted && repoIsFullyPublic) || (!restricted && !repo.IsPrivate) {
 		mode = perm.AccessModeRead
 	}
-
-	if userID == 0 {
-		return mode, nil
-	}
-
-	if userID == repo.OwnerID {
-		return perm.AccessModeOwner, nil
-	}
-
-	a, exist, err := db.Get[Access](ctx, builder.Eq{"user_id": userID, "repo_id": repo.ID})
-	if err != nil {
-		return mode, err
-	} else if !exist {
-		return mode, nil
-	}
-	return a.Mode, nil
+	return mode
 }
 
 type userAccess struct {

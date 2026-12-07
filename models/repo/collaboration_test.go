@@ -5,10 +5,12 @@ package repo_test
 
 import (
 	"testing"
+	"time"
 
 	"gitea.dev/models/db"
 	repo_model "gitea.dev/models/repo"
 	"gitea.dev/models/unittest"
+	"gitea.dev/modules/timeutil"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -111,4 +113,69 @@ func TestRepository_GetCollaborators(t *testing.T) {
 		assert.NoError(t, err)
 		assert.Nil(t, collab)
 	})
+}
+
+func TestCollaborationExpiry(t *testing.T) {
+	now := timeutil.TimeStamp(1_800_000_000)
+	unmockClock := timeutil.MockSet(time.Unix(int64(now), 0))
+	defer unmockClock()
+	for _, testCase := range []struct {
+		name        string
+		expiredUnix timeutil.TimeStamp
+		want        bool
+	}{
+		{"never expires", 0, false},
+		{"end time in the future", now + 3600, false},
+		{"end time equals now", now, true},
+		{"end time in the past", now - 1, true},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			assert.Equal(t, testCase.want, repo_model.IsCollaborationExpired(testCase.expiredUnix, now))
+			assert.Equal(t, testCase.want, (&repo_model.Collaboration{ExpiredUnix: testCase.expiredUnix}).IsExpired())
+		})
+	}
+
+	assert.NoError(t, unittest.PrepareTestDatabase())
+
+	// repo4 (owner user5) has a direct collaboration of user4 (fixture collaboration id 2).
+	repo4 := unittest.AssertExistsAndLoadBean(t, &repo_model.Repository{ID: 4})
+	collab := unittest.AssertExistsAndLoadBean(t, &repo_model.Collaboration{RepoID: 4, UserID: 4})
+	originalExpiry := collab.ExpiredUnix
+	t.Cleanup(func() {
+		_, _ = db.GetEngine(t.Context()).ID(collab.ID).Cols("expired_unix").
+			Update(&repo_model.Collaboration{ExpiredUnix: originalExpiry})
+	})
+
+	frozenNow := time.Unix(1_800_000_000, 0)
+	unmock := timeutil.MockSet(frozenNow)
+	defer unmock()
+
+	setExpiry := func(expiry timeutil.TimeStamp) {
+		_, err := db.GetEngine(t.Context()).ID(collab.ID).Cols("expired_unix").
+			Update(&repo_model.Collaboration{ExpiredUnix: expiry})
+		assert.NoError(t, err)
+	}
+
+	// A future end time keeps the direct code-unit grant effective.
+	setExpiry(timeutil.TimeStamp(frozenNow.Unix() + 3600))
+	hasAccess, err := repo_model.HasAccessToRepoCodeUnit(t.Context(), repo4, 4)
+	assert.NoError(t, err)
+	assert.True(t, hasAccess)
+
+	// At and after the end time the direct grant no longer grants code access.
+	setExpiry(timeutil.TimeStamp(frozenNow.Unix()))
+	hasAccess, err = repo_model.HasAccessToRepoCodeUnit(t.Context(), repo4, 4)
+	assert.NoError(t, err)
+	assert.False(t, hasAccess)
+
+	setExpiry(timeutil.TimeStamp(frozenNow.Unix() - 10))
+	hasAccess, err = repo_model.HasAccessToRepoCodeUnit(t.Context(), repo4, 4)
+	assert.NoError(t, err)
+	assert.False(t, hasAccess)
+
+	// Zero (old indefinite collaborators) stays effective.
+	setExpiry(0)
+	hasAccess, err = repo_model.HasAccessToRepoCodeUnit(t.Context(), repo4, 4)
+	assert.NoError(t, err)
+	assert.True(t, hasAccess)
 }

@@ -437,11 +437,14 @@ func GetIndividualUserRepoPermission(ctx context.Context, repo *repo_model.Repos
 		return perm, nil
 	}
 
+	var collaboration *repo_model.Collaboration
 	if user != nil {
-		perm.isCollaborator, err = repo_model.IsCollaborator(ctx, repo.ID, user.ID)
+		collaboration, err = repo_model.GetCollaboration(ctx, repo.ID, user.ID)
 		if err != nil {
 			return perm, err
 		}
+		// An expired direct grant is treated as absent; team grants are evaluated independently below.
+		perm.isCollaborator = collaboration != nil && !collaboration.IsExpired()
 	}
 
 	if err = repo.LoadOwner(ctx); err != nil {
@@ -468,10 +471,12 @@ func GetIndividualUserRepoPermission(ctx context.Context, repo *repo_model.Repos
 		return perm, nil
 	}
 
-	// plain user TODO: this check should be replaced, only need to check collaborator access mode
-	perm.AccessMode, err = modeByOwnerAndAccess(ctx, user, repo)
-	if err != nil {
-		return perm, err
+	// Base access from repository visibility (public repositories grant read to everyone).
+	perm.AccessMode = visibilityDefaultAccessMode(user, repo)
+
+	// Apply the direct collaborator grant only while its optional end time has not passed.
+	if perm.isCollaborator {
+		perm.AccessMode = max(perm.AccessMode, collaboration.Mode)
 	}
 
 	if !repo.Owner.IsOrganization() {
@@ -500,16 +505,15 @@ func GetIndividualUserRepoPermission(ctx context.Context, repo *repo_model.Repos
 		}
 	}
 
-	// Apply repository-level access from teams.
+	// Apply repository-level access from teams. The scalar is the effective maximum
+	// across the direct grant and all teams, matching the legacy access aggregate.
 	for _, team := range perm.orgRepoTeams {
 		if team.IsOwnerTeam() || team.AccessMode == perm_model.AccessModeOwner {
 			perm.AccessMode = perm_model.AccessModeOwner
 			perm.unitsMode = nil
 			return perm, nil
 		}
-		if team.AccessMode == perm_model.AccessModeAdmin {
-			perm.AccessMode = max(perm.AccessMode, perm_model.AccessModeAdmin)
-		}
+		perm.AccessMode = max(perm.AccessMode, team.AccessMode)
 	}
 
 	for _, u := range repo.Units {
@@ -532,12 +536,15 @@ func IsUserRealRepoAdmin(ctx context.Context, repo *repo_model.Repository, user 
 	if user == nil || repo == nil {
 		return false
 	}
+	if user.ID == repo.OwnerID {
+		return true
+	}
 
-	mode, err := modeByOwnerAndAccess(ctx, user, repo)
+	collaboration, err := repo_model.GetCollaboration(ctx, repo.ID, user.ID)
 	if err != nil {
 		return false
 	}
-	if mode >= perm_model.AccessModeAdmin {
+	if collaboration != nil && !collaboration.IsExpired() && collaboration.Mode >= perm_model.AccessModeAdmin {
 		return true
 	}
 

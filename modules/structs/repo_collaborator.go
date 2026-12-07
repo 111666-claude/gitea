@@ -3,6 +3,12 @@
 
 package structs
 
+import (
+	"time"
+
+	"gitea.dev/modules/optional"
+)
+
 // RepoWritePermission is a permission level callers may grant to a team or
 // collaborator on input. Output fields use AccessLevelName instead.
 // swagger:enum RepoWritePermission
@@ -32,6 +38,11 @@ const (
 type AddCollaboratorOption struct {
 	// Permission level to grant the collaborator
 	Permission *RepoWritePermission `json:"permission"`
+	// swagger:strfmt date-time
+	// ExpiresAt is the optional end time of the direct collaborator grant.
+	// Accepted formats: RFC3339, "2006-01-02 15:04:05" or "2006-01-02".
+	// Send null or an empty string to remove the expiry. Omit the field to keep the existing expiry when updating.
+	ExpiresAt optional.Option[*string] `json:"expires_at,omitzero"`
 }
 
 // RepoCollaboratorPermission to get repository permission for a collaborator
@@ -42,4 +53,6 @@ type RepoCollaboratorPermission struct {
 	RoleName string `json:"role_name"`
 	// User information of the collaborator
 	User *User `json:"user"`
+	// ExpiresAt is the optional end time of the direct collaborator grant; absent means it never expires
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 }

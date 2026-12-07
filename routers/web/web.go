@@ -1158,6 +1158,7 @@ func registerWebRoutes(m *web.Router, webAuth *AuthMiddleware) {
 		m.Group("/collaboration", func() {
 			m.Combo("").Get(repo_setting.Collaboration).Post(repo_setting.CollaborationPost)
 			m.Post("/access_mode", repo_setting.ChangeCollaborationAccessMode)
+			m.Post("/expiry", repo_setting.ChangeCollaborationExpiry)
 			m.Post("/delete", repo_setting.DeleteCollaboration)
 			m.Group("/team", func() {
 				m.Post("", repo_setting.AddTeamPost)

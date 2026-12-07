@@ -18,16 +18,29 @@ import (
 
 // Collaboration represent the relation between an individual and a repository.
 type Collaboration struct {
-	ID          int64              `xorm:"pk autoincr"`
-	RepoID      int64              `xorm:"UNIQUE(s) INDEX NOT NULL"`
-	UserID      int64              `xorm:"UNIQUE(s) INDEX NOT NULL"`
-	Mode        perm.AccessMode    `xorm:"DEFAULT 2 NOT NULL"`
+	ID     int64           `xorm:"pk autoincr"`
+	RepoID int64           `xorm:"UNIQUE(s) INDEX NOT NULL"`
+	UserID int64           `xorm:"UNIQUE(s) INDEX NOT NULL"`
+	Mode   perm.AccessMode `xorm:"DEFAULT 2 NOT NULL"`
+	// ExpiredUnix is the optional end time of the direct grant. Zero means the grant never expires.
+	ExpiredUnix timeutil.TimeStamp `xorm:"INDEX NOT NULL DEFAULT 0"`
 	CreatedUnix timeutil.TimeStamp `xorm:"INDEX created"`
 	UpdatedUnix timeutil.TimeStamp `xorm:"INDEX updated"`
 }
 
 func init() {
 	db.RegisterModel(new(Collaboration))
+}
+
+// IsCollaborationExpired reports whether a grant with the given end time is expired at now.
+// A zero end time means the grant never expires; the end instant itself is already expired.
+func IsCollaborationExpired(expiredUnix, now timeutil.TimeStamp) bool {
+	return expiredUnix > 0 && expiredUnix <= now
+}
+
+// IsExpired reports whether this direct collaborator grant has reached its end time.
+func (c *Collaboration) IsExpired() bool {
+	return IsCollaborationExpired(c.ExpiredUnix, timeutil.TimeStampNow())
 }
 
 // Collaborator represents a user with collaboration details.
@@ -137,5 +150,9 @@ func HasAccessToRepoCodeUnit(ctx context.Context, repo *Repository, userID int64
 		return true, nil
 	}
 
-	return db.Exist[Collaboration](ctx, builder.Eq{"repo_id": repo.ID, "user_id": userID})
+	// An expired direct grant no longer grants code access; team grants were checked above.
+	return db.Exist[Collaboration](ctx, builder.And(
+		builder.Eq{"repo_id": repo.ID, "user_id": userID},
+		builder.Or(builder.Eq{"expired_unix": 0}, builder.Gt{"expired_unix": timeutil.TimeStampNow()}),
+	))
 }

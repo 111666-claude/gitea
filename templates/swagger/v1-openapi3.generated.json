@@ -2551,6 +2551,12 @@
       "AddCollaboratorOption": {
         "description": "AddCollaboratorOption options when adding a user as a collaborator of a repository",
         "properties": {
+          "expires_at": {
+            "description": "ExpiresAt is the optional end time of the direct collaborator grant.\nAccepted formats: RFC3339, \"2006-01-02 15:04:05\" or \"2006-01-02\".\nSend null or an empty string to remove the expiry. Omit the field to keep the existing expiry when updating.",
+            "format": "date-time",
+            "type": "string",
+            "x-go-name": "ExpiresAt"
+          },
           "permission": {
             "allOf": [
               {
@@ -10139,6 +10145,12 @@
       "RepoCollaboratorPermission": {
         "description": "RepoCollaboratorPermission to get repository permission for a collaborator",
         "properties": {
+          "expires_at": {
+            "description": "ExpiresAt is the optional end time of the direct collaborator grant; absent means it never expires",
+            "format": "date-time",
+            "type": "string",
+            "x-go-name": "ExpiresAt"
+          },
           "permission": {
             "allOf": [
               {

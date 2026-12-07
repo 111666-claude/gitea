@@ -15,12 +15,21 @@ import (
 	access_model "gitea.dev/models/perm/access"
 	repo_model "gitea.dev/models/repo"
 	user_model "gitea.dev/models/user"
+	"gitea.dev/modules/timeutil"
 	"gitea.dev/services/audit"
 
 	"xorm.io/builder"
 )
 
+// AddOrUpdateCollaborator adds or updates a collaborator's access mode, preserving any existing expiry.
 func AddOrUpdateCollaborator(ctx context.Context, repo *repo_model.Repository, u *user_model.User, mode perm.AccessMode) error {
+	return AddOrUpdateCollaboratorWithExpiry(ctx, repo, u, mode, nil)
+}
+
+// AddOrUpdateCollaboratorWithExpiry adds or updates a collaborator.
+// When expiresUnix is non-nil it sets the optional end time (a zero value clears it);
+// when nil the existing expiry is left unchanged.
+func AddOrUpdateCollaboratorWithExpiry(ctx context.Context, repo *repo_model.Repository, u *user_model.User, mode perm.AccessMode, expiresUnix *timeutil.TimeStamp) error {
 	// Only allow valid access modes, read, write and admin
 	// Keep in mind: do not allow "owner" here: because "admin" user can update collaborators but not make dangerous operations.
 	// If the "admin" user updates a user to "owner", then it means that the admin user can use owner permission, which is not expected.
@@ -45,25 +54,35 @@ func AddOrUpdateCollaborator(ctx context.Context, repo *repo_model.Repository, u
 		if err != nil {
 			return err
 		} else if has {
-			if collaboration.Mode == mode {
+			modeChanged := collaboration.Mode != mode
+			expiryChanged := expiresUnix != nil && collaboration.ExpiredUnix != *expiresUnix
+			if !modeChanged && !expiryChanged {
 				return access_model.RecalculateUserAccess(ctx, repo, u)
+			}
+			cols := []string{"mode"}
+			update := &repo_model.Collaboration{Mode: mode}
+			if expiresUnix != nil {
+				update.ExpiredUnix = *expiresUnix
+				cols = append(cols, "expired_unix")
 			}
 			if _, err = db.GetEngine(ctx).
 				Where("repo_id=?", repo.ID).
 				And("user_id=?", u.ID).
-				Cols("mode").
-				Update(&repo_model.Collaboration{
-					Mode: mode,
-				}); err != nil {
+				Cols(cols...).
+				Update(update); err != nil {
 				return err
 			}
 			updated = true
 		} else {
-			if err = db.Insert(ctx, &repo_model.Collaboration{
+			collaboration := &repo_model.Collaboration{
 				RepoID: repo.ID,
 				UserID: u.ID,
 				Mode:   mode,
-			}); err != nil {
+			}
+			if expiresUnix != nil {
+				collaboration.ExpiredUnix = *expiresUnix
+			}
+			if err = db.Insert(ctx, collaboration); err != nil {
 				return err
 			}
 			added = true
@@ -76,9 +95,17 @@ func AddOrUpdateCollaborator(ctx context.Context, repo *repo_model.Repository, u
 
 	switch {
 	case added:
-		audit.Record(ctx, audit_model.RepositoryCollaboratorAdd, repo, "collaborator", u.Name, "access_mode", mode.ToString())
+		metadata := []any{"collaborator", u.Name, "access_mode", mode.ToString()}
+		if expiresUnix != nil {
+			metadata = append(metadata, "expires_at", expiresUnix.AsTime().Format("2006-01-02T15:04:05Z07:00"))
+		}
+		audit.Record(ctx, audit_model.RepositoryCollaboratorAdd, repo, metadata...)
 	case updated:
-		audit.Record(ctx, audit_model.RepositoryCollaboratorAccess, repo, "collaborator", u.Name, "access_mode", mode.ToString())
+		metadata := []any{"collaborator", u.Name, "access_mode", mode.ToString()}
+		if expiresUnix != nil {
+			metadata = append(metadata, "expires_at", expiresUnix.AsTime().Format("2006-01-02T15:04:05Z07:00"))
+		}
+		audit.Record(ctx, audit_model.RepositoryCollaboratorAccess, repo, metadata...)
 	}
 
 	return nil
